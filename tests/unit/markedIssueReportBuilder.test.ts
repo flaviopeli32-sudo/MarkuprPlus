@@ -344,3 +344,14 @@ describe('MarkedIssueReportBuilder', () => {
     expect(report).not.toContain('## Unmatched Marked Evidence');
   });
 });
+
+it('keeps typed labels in Markdown with or without narration', () => {
+  const marked = { ...issue(1, VIDEO_START, VIDEO_START + 5000), annotationText: 'Più <spazio>' };
+  for (const hasAudio of [true, false]) {
+    const assigned = assignMarkedIssueComments([marked], hasAudio ? [segment('Qui', 1, 2)] : [], {
+      videoStartTime: VIDEO_START, hasAudio,
+    });
+    const report = insertMarkedIssuesSection('# Report', assigned, './screenshots');
+    expect(report).toContain(hasAudio ? 'Più &lt;spazio&gt; Qui' : 'Più &lt;spazio&gt;');
+  }
+});

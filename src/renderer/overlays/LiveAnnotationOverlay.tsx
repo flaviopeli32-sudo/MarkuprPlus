@@ -3,6 +3,7 @@ import type {
   AnnotationColor,
   AnnotationEvent,
   AnnotationTool,
+  NormalizedPoint,
   CaptureAnnotationOverlayState,
 } from '../../shared/types';
 import {
@@ -48,6 +49,11 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
   const pendingEventsRef = useRef<AnnotationEvent[]>([]);
   const flushFrameRef = useRef<number | null>(null);
   const [model, setModel] = useState(modelRef.current);
+  const [editing, setEditing] = useState(false);
+  const [anchor, setAnchor] = useState<NormalizedPoint | null>(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const busy = useRef(false);
   const direction = annotationDirection(
     overlayState.modifierKey ?? 'Command',
     overlayState.modifierInputAvailable !== false,
@@ -153,12 +159,62 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
     window.innerHeight,
   );
 
-  const leaveDrawMode = useCallback(() => {
+  useEffect(() => {
+    if (model.mode !== 'draw') {
+      setEditing(false);
+      setAnchor(null);
+      setDraft('');
+      setError('');
+    }
+  }, [model.mode]);
+
+  const editText = useCallback(async (action: 'begin' | 'save' | 'cancel') => {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      await sendChainRef.current;
+      const text = draft.replace(/\s+/g, ' ').trim();
+      const save = action === 'save' && anchor && text;
+      const result = await window.markuprx.captureOverlay.sendAnnotation({
+        type: 'text-edit', sessionId: overlayState.sessionId,
+        action: action === 'begin' ? 'begin' : save ? 'save' : 'cancel',
+        ...(save && anchor ? { stroke: {
+          id: nextStrokeId(), tool: 'text' as const, color: modelRef.current.color,
+          width: 0.023, points: [anchor], text,
+        } } : {}),
+      });
+      if (!result.success) {
+        setError(result.error || 'Cannot edit text');
+        return false;
+      }
+      setEditing(action === 'begin');
+      setAnchor(null);
+      setDraft('');
+      setError('');
+      return true;
+    } catch {
+      setError('Cannot edit text');
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  }, [anchor, draft, overlayState.sessionId]);
+
+  const leaveDrawMode = useCallback(async () => {
+    if (editing && !await editText('save')) return;
     void window.markuprx.capture.setAnnotationMode('interact');
-  }, []);
+  }, [editing, editText]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (editing) {
+        if (event.isComposing) return;
+        if (event.key === 'Escape' || event.key === 'Enter') {
+          event.preventDefault();
+          void editText(event.key === 'Escape' ? 'cancel' : 'save');
+        }
+        return;
+      }
       if (event.key === 'Escape' && modelRef.current.mode === 'draw') leaveDrawMode();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -167,7 +223,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatch, leaveDrawMode]);
+  }, [dispatch, leaveDrawMode, editing, editText]);
 
   return (
     <main
@@ -176,6 +232,10 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         if (model.mode !== 'draw' || (event.target as HTMLElement).closest('[data-annotation-control]')) return;
         const point = pointFromEvent(event);
         if (!point || event.button !== 0) return;
+        if (editing) {
+          setAnchor(point);
+          return;
+        }
         event.currentTarget.setPointerCapture(event.pointerId);
         dispatch({ type: 'pointer-down', strokeId: nextStrokeId(), point });
       }}
@@ -198,7 +258,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         inset: 0,
         overflow: 'hidden',
         background: 'transparent',
-        cursor: model.mode === 'draw' ? 'none' : 'default',
+        cursor: editing ? 'text' : model.mode === 'draw' ? 'none' : 'default',
         userSelect: 'none',
         touchAction: 'none',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -210,6 +270,24 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       />
 
+      {editing && anchor && (
+        <input
+          data-annotation-control
+          autoFocus
+          aria-label="Annotation text"
+          placeholder="Type or paste · Enter ✓ · Esc ×"
+          maxLength={500}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          style={{
+            position: 'fixed', boxSizing: 'border-box', width: 'min(360px, 96vw)',
+            left: `clamp(0px, ${anchor.x * 100}vw, max(0px, 100vw - 360px))`,
+            top: `clamp(66px, ${anchor.y * 100}vh, 100vh - 54px)`,
+            background: '#101722', color: '#fff', fontSize: 17, padding: 10,
+            border: '2px solid ' + model.color, borderRadius: 6, userSelect: 'text',
+          }}
+        />
+      )}
       <p
         role="note"
         data-annotation-control
@@ -232,7 +310,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           whiteSpace: 'nowrap',
         }}
       >
-        {direction}
+        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : direction)}
       </p>
 
       {model.mode === 'draw' && (
@@ -260,14 +338,16 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
             <button
               key={tool}
               type="button"
-              aria-pressed={model.tool === tool}
-              onClick={() => dispatch({ type: 'set-tool', tool })}
+              aria-pressed={!editing && model.tool === tool}
+              onClick={async () => {
+                if (!editing || await editText('save')) dispatch({ type: 'set-tool', tool });
+              }}
               style={{
                 padding: '7px 9px',
                 borderRadius: 8,
-                border: model.tool === tool ? '1px solid #69b4ff' : '1px solid rgba(255,255,255,.14)',
-                background: model.tool === tool ? '#0a84ff' : 'rgba(255,255,255,.07)',
-                color: model.tool === tool ? getContrastColor('#0a84ff') : '#fff',
+                border: !editing && model.tool === tool ? '1px solid #69b4ff' : '1px solid rgba(255,255,255,.14)',
+                background: !editing && model.tool === tool ? '#0a84ff' : 'rgba(255,255,255,.07)',
+                color: !editing && model.tool === tool ? getContrastColor('#0a84ff') : '#fff',
                 fontWeight: 650,
                 cursor: 'pointer',
               }}
@@ -275,6 +355,11 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
               {label}
             </button>
           ))}
+          <button
+            type="button" aria-label="Text" title="Text" aria-pressed={editing}
+            onClick={() => void editText(editing ? 'save' : 'begin')}
+            style={editing ? doneButtonStyle : secondaryButtonStyle}
+          >T</button>
           <span aria-hidden="true" style={{ width: 1, height: 22, background: 'rgba(255,255,255,.18)' }} />
           {COLORS.map((color) => (
             <button
@@ -294,8 +379,10 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
               }}
             />
           ))}
-          <button type="button" onClick={() => dispatch({ type: 'undo' })} style={secondaryButtonStyle}>Undo</button>
-          <button type="button" onClick={() => dispatch({ type: 'clear' })} style={secondaryButtonStyle}>Clear</button>
+          <button type="button" onClick={() => editing ? void editText('cancel') : dispatch({ type: 'undo' })} style={secondaryButtonStyle}>Undo</button>
+          <button type="button" onClick={async () => {
+            if (!editing || await editText('cancel')) dispatch({ type: 'clear' });
+          }} style={secondaryButtonStyle}>Clear</button>
           <button type="button" onClick={leaveDrawMode} style={doneButtonStyle}>Done · Esc</button>
         </section>
       )}

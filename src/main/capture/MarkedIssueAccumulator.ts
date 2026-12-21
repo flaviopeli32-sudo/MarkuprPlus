@@ -12,6 +12,7 @@ export const MAX_STROKES_PER_MARKED_ISSUE = 100;
 interface CompletedStrokeSnapshot {
   id: string;
   tool: AnnotationTool;
+  text?: string;
   color: AnnotationColor;
   startedAt: number;
   endedAt: number;
@@ -20,6 +21,7 @@ interface CompletedStrokeSnapshot {
 interface ActiveStrokeSnapshot {
   id: string;
   tool: AnnotationTool;
+  text?: string;
   color: AnnotationColor;
   startedAt: number;
 }
@@ -96,7 +98,7 @@ function validStrokeId(value: unknown, seen: Set<string>): value is string {
 function validCompletedStroke(value: unknown, seen: Set<string>): boolean {
   if (!isRecord(value)
     || !validStrokeId(value.id, seen)
-    || (value.tool !== 'freehand' && value.tool !== 'circle' && value.tool !== 'highlight')
+    || (value.tool !== 'freehand' && value.tool !== 'circle' && value.tool !== 'highlight' && value.tool !== 'text')
     || (value.color !== '#ff3b30' && value.color !== '#ffcc00'
       && value.color !== '#34c759' && value.color !== '#0a84ff')
     || !validTimestamp(value.startedAt)
@@ -135,7 +137,7 @@ function validAccumulatorSnapshot(value: unknown): value is MarkedIssueAccumulat
       || issue.strokeIds.length > MAX_STROKES_PER_MARKED_ISSUE
       || issue.strokeIds.some((id) => !validStrokeId(id, seenStrokeIds))
       || !Array.isArray(issue.tools)
-      || issue.tools.some((tool) => tool !== 'freehand' && tool !== 'circle' && tool !== 'highlight')
+      || issue.tools.some((tool) => tool !== 'freehand' && tool !== 'circle' && tool !== 'highlight' && tool !== 'text')
       || !Array.isArray(issue.colors)
       || issue.colors.some((color) => color !== '#ff3b30' && color !== '#ffcc00'
         && color !== '#34c759' && color !== '#0a84ff')
@@ -167,7 +169,7 @@ function validAccumulatorSnapshot(value: unknown): value is MarkedIssueAccumulat
       const stroke = active.activeStroke;
       if (active.strokes.length >= MAX_STROKES_PER_MARKED_ISSUE
         || !validStrokeId(stroke.id, seenStrokeIds)
-        || (stroke.tool !== 'freehand' && stroke.tool !== 'circle' && stroke.tool !== 'highlight')
+        || (stroke.tool !== 'freehand' && stroke.tool !== 'circle' && stroke.tool !== 'highlight' && stroke.tool !== 'text')
         || (stroke.color !== '#ff3b30' && stroke.color !== '#ffcc00'
           && stroke.color !== '#34c759' && stroke.color !== '#0a84ff')
         || !validTimestamp(stroke.startedAt)
@@ -224,7 +226,7 @@ export class MarkedIssueAccumulator {
 
     switch (event.type) {
       case 'stroke-start':
-        return this.startStroke(event.stroke.id, event.stroke.tool, event.stroke.color, recordedAt);
+        return this.startStroke(event.stroke.id, event.stroke.tool, event.stroke.color, recordedAt, event.stroke.text);
       case 'stroke-end':
         return this.endStroke(event.strokeId, recordedAt);
       case 'undo':
@@ -277,12 +279,14 @@ export class MarkedIssueAccumulator {
     }
 
     const { strokes } = this.active;
+    const annotationText = strokes.map((stroke) => stroke.text).filter(Boolean).join(' ');
     const issue: MarkedIssuePayload = {
       id: `marked-issue-${String(this.nextOrdinal).padStart(3, '0')}`,
       ordinal: this.nextOrdinal,
       startedAt: this.active.startedAt,
       markedAt: this.active.markedAt,
       completedAt,
+      ...(annotationText ? { annotationText } : {}),
       strokeIds: strokes.map((stroke) => stroke.id),
       tools: uniqueInOrder(strokes.map((stroke) => stroke.tool)),
       colors: uniqueInOrder(strokes.map((stroke) => stroke.color)),
@@ -321,6 +325,7 @@ export class MarkedIssueAccumulator {
     tool: AnnotationTool,
     color: AnnotationColor,
     startedAt: number,
+    text?: string,
   ): MarkedIssueConsumeResult {
     if (this.issues.length >= MAX_MARKED_ISSUES_PER_SESSION) {
       return { accepted: false, limitReached: 'issues' };
@@ -343,7 +348,7 @@ export class MarkedIssueAccumulator {
         dirty: false,
       };
     }
-    this.active.activeStroke = { id, tool, color, startedAt };
+    this.active.activeStroke = { id, tool, color, startedAt, ...(text ? { text } : {}) };
     return { accepted: true };
   }
 

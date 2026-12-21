@@ -1115,7 +1115,7 @@ export type CaptureTarget =
 
 export type AnnotationMode = 'interact' | 'draw';
 export type CaptureSelectionMode = 'window' | 'region' | 'screen';
-export type AnnotationTool = 'freehand' | 'circle' | 'highlight';
+export type AnnotationTool = 'freehand' | 'circle' | 'highlight' | 'text';
 export type AnnotationColor = '#ff3b30' | '#ffcc00' | '#34c759' | '#0a84ff';
 export const MAX_MARKED_SCREENSHOT_BYTES = 15 * 1024 * 1024;
 
@@ -1124,7 +1124,14 @@ export interface NormalizedPoint {
   y: number;
 }
 
+export type AnnotationSubmission = AnnotationEvent | (AnnotationEventBase & {
+  type: 'text-edit';
+  action: 'begin' | 'cancel' | 'save';
+  stroke?: AnnotationStroke;
+});
+
 export interface AnnotationStroke {
+  text?: string;
   id: string;
   tool: AnnotationTool;
   color: AnnotationColor;
@@ -1160,6 +1167,7 @@ export interface MarkedIssuePayload {
   completedAt: number;
   strokeIds: string[];
   tools: AnnotationTool[];
+  annotationText?: string;
   colors: AnnotationColor[];
   screenshotPath?: string;
   fallbackVideoTimestamp: number;

@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   IPC_CHANNELS,
   type AnnotationEvent,
+  type AnnotationSubmission,
   type AnnotationMode,
   type AnnotationStatePayload,
   type CapturableWindow,
@@ -393,6 +394,7 @@ export class CaptureOverlayManager {
   private unsubscribeDisplayChange: (() => void) | null = null;
   private inputSample: GlobalAnnotationInputSample | null = null;
   private issueAccumulator: MarkedIssueAccumulator | null = null;
+  private editingText = false;
   private activeStroke: { id: string; lastPoint: NormalizedPoint } | null = null;
   private annotationVideoStartTime = 0;
   private inputMode: 'modifier' | 'fallback' = 'fallback';
@@ -647,6 +649,7 @@ export class CaptureOverlayManager {
     void this.dependencies.inputMonitor?.stop();
     this.inputSample = null;
     this.activeStroke = null;
+    this.editingText = false;
     this.issueAccumulator = null;
     const active = this.annotation;
     this.annotation = null;
@@ -704,13 +707,38 @@ export class CaptureOverlayManager {
     return issue;
   }
 
-  submitAnnotationEvent(senderId: number, event: AnnotationEvent): { success: boolean; error?: string } {
+  submitAnnotationEvent(senderId: number, event: AnnotationSubmission): { success: boolean; error?: string } {
     const overlay = this.overlays.get(senderId);
     if (!overlay || overlay !== this.annotation || overlay.state.kind !== 'annotation') {
       return { success: false, error: 'Unknown annotation overlay.' };
     }
     if (event.sessionId !== overlay.state.sessionId) {
       return { success: false, error: 'Annotation session does not match the active recording.' };
+    }
+    if (event.type === 'text-edit') {
+      if (this.annotationMode !== 'draw' || this.dependencies.isAnnotationEnabled?.() === false) {
+        return { success: false, error: 'Drawing is not active.' };
+      }
+      if (event.action === 'begin') {
+        this.editingText = true;
+        overlay.window.setFocusable(true);
+        overlay.window.focus();
+        return { success: true };
+      }
+      if (!this.editingText || (event.action !== 'cancel' && event.action !== 'save')) {
+        return { success: false, error: 'No active text editor.' };
+      }
+      if (event.action === 'save') {
+        if (event.stroke?.tool !== 'text') return { success: false, error: 'Invalid label.' };
+        const start = this.submitAnnotationEvent(senderId, {
+          type: 'stroke-start', sessionId: event.sessionId, stroke: event.stroke,
+        });
+        if (!start.success) return start;
+        this.finishActiveStroke(null, this.now());
+      }
+      this.editingText = false;
+      overlay.window.setFocusable(false);
+      return { success: true };
     }
     if (!validateAnnotationEvent(event)) {
       return { success: false, error: 'Invalid annotation event.' };
@@ -747,7 +775,8 @@ export class CaptureOverlayManager {
     } else if (event.type === 'clear' || event.type === 'undo') {
       this.activeStroke = null;
     }
-    this.sendAnnotationToHost(event, false);
+    // Text is confirmed by the main process, unlike locally previewed pointer strokes.
+    this.sendAnnotationToHost(event, event.type === 'stroke-start' && event.stroke.tool === 'text');
     this.emitAccumulatorSnapshot();
     return { success: true };
   }
@@ -1005,6 +1034,8 @@ export class CaptureOverlayManager {
     if (!active || active.state.kind !== 'annotation') return;
     const previous = this.inputSample;
     this.inputSample = sample;
+    // Releasing Ctrl and typing Ctrl+V must not close or commit the underlying issue.
+    if (this.editingText) return;
     const actions = reduceAnnotationInput(previous, sample, annotationBounds(active.state.target));
     for (const action of actions) {
       if (action.type === 'modifier-down') {
@@ -1059,6 +1090,10 @@ export class CaptureOverlayManager {
   private applyAnnotationMode(mode: AnnotationMode): void {
     const active = this.annotation;
     if (!active || active.state.kind !== 'annotation') return;
+    if (mode === 'interact' && this.editingText) {
+      this.editingText = false;
+      active.window.setFocusable(false);
+    }
     this.annotationMode = mode;
     active.state = { ...active.state, mode };
     this.overlays.set(active.window.webContents.id, active);

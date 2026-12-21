@@ -9,7 +9,7 @@ import type {
 
 const MIN_REGION_SIZE = 32;
 const MAX_ANNOTATION_BATCH_POINTS = 256;
-const ANNOTATION_TOOLS = new Set(['freehand', 'circle', 'highlight']);
+const ANNOTATION_TOOLS = new Set(['freehand', 'circle', 'highlight', 'text']);
 const ANNOTATION_COLORS = new Set(['#ff3b30', '#ffcc00', '#34c759', '#0a84ff']);
 
 interface DisplayDescription {
@@ -68,6 +68,9 @@ export function validateAnnotationEvent(value: unknown): value is AnnotationEven
     if (!event.stroke || typeof event.stroke !== 'object') return false;
     const stroke = event.stroke as Record<string, unknown>;
     return validIdentifier(stroke.id)
+      && (stroke.tool === 'text'
+        ? typeof stroke.text === 'string' && stroke.text.length <= 500 && stroke.text.trim().length > 0
+        : stroke.text === undefined)
       && ANNOTATION_TOOLS.has(String(stroke.tool))
       && ANNOTATION_COLORS.has(String(stroke.color))
       && typeof stroke.width === 'number'

@@ -45,6 +45,7 @@ import {
   type AnalysisModelOption,
   type ModelAnalysisProvider,
   type AnnotationEvent,
+  type AnnotationSubmission,
   type AnnotationMode,
   type AnnotationStatePayload,
   type CaptureOverlayState,
@@ -280,7 +281,7 @@ const markuprxApi = {
       return ipcRenderer.invoke(IPC_CHANNELS.CAPTURE_OVERLAY_SET_SELECTION_MODE, mode);
     },
     sendAnnotation: (
-      event: AnnotationEvent
+      event: AnnotationSubmission
     ): Promise<{ success: boolean; error?: string }> => {
       return ipcRenderer.invoke(IPC_CHANNELS.CAPTURE_OVERLAY_ANNOTATION_EVENT, event);
     },

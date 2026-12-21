@@ -147,3 +147,23 @@ describe('annotation scene rendering', () => {
     expect(operations.at(-1)).toBe('restore');
   });
 });
+
+it('draws a one-point text label inside the frame and supports undo', () => {
+  const label = { ...stroke, tool: 'text' as const, text: 'Più spazio', points: [{ x: 1, y: 1 }] };
+  const scene = reduceAnnotationEvent(
+    reduceAnnotationEvent(createAnnotationScene(), event({ type: 'stroke-start', stroke: label })),
+    event({ type: 'stroke-end', strokeId: label.id }),
+  );
+  const painted: string[] = [];
+  const ctx = {
+    save() {}, restore() {}, fillRect() {}, measureText: (s: string) => ({ width: s.length * 9 }),
+    fillText(s: string, x: number, y: number) {
+      expect(x + s.length * 9).toBeLessThan(800);
+      expect(y).toBeLessThan(600);
+      painted.push(s);
+    },
+  };
+  drawAnnotationScene(ctx as unknown as CanvasRenderingContext2D, scene, { width: 800, height: 600 });
+  expect(painted).toEqual(['Più spazio']);
+  expect(reduceAnnotationEvent(scene, event({ type: 'undo' })).completedStrokes).toHaveLength(0);
+});

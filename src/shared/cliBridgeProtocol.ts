@@ -147,7 +147,7 @@ const captureContextSchema = z.object({
   focusedElement: focusedElementSchema.optional(),
   annotation: z.object({
     strokeId: boundedString(),
-    tool: z.enum(['freehand', 'circle', 'highlight']),
+    tool: z.enum(['freehand', 'circle', 'highlight', 'text']),
     color: z.enum(['#ff3b30', '#ffcc00', '#34c759', '#0a84ff']),
   }).strict().optional(),
 }).strict();
@@ -158,8 +158,9 @@ const markedIssueSchema = z.object({
   startedAt: finiteNumber,
   markedAt: finiteNumber,
   completedAt: finiteNumber,
+  annotationText: boundedString(1024 * 1024).optional(),
   strokeIds: z.array(boundedString()).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
-  tools: z.array(z.enum(['freehand', 'circle', 'highlight'])).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
+  tools: z.array(z.enum(['freehand', 'circle', 'highlight', 'text'])).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
   colors: z.array(z.enum(['#ff3b30', '#ffcc00', '#34c759', '#0a84ff']))
     .max(CLI_BRIDGE_MAX_SESSION_ITEMS),
   fallbackVideoTimestamp: finiteNumber,

@@ -216,6 +216,9 @@ export function assignMarkedIssueComments(
       markedIssue.transcriptionStatus = 'unavailable';
       markedIssue.transcriptionWarning = unavailableNarrationMessage(context);
     }
+    if (markedIssue.annotationText) {
+      markedIssue.comment = [markedIssue.annotationText, markedIssue.comment].filter(Boolean).join(' ');
+    }
   }
 
   return sortedIssues;
@@ -305,8 +308,9 @@ export function renderMarkedIssuesMarkdown(
     const context = issueContext(issue);
     if (context) markdown += `- **Context:** ${context}\n`;
     markdown += '\n#### User Comment\n\n';
-    if (issue.comment) {
-      markdown += `> ${escapeMarkdown(issue.comment)}\n\n`;
+    const comment = issue.comment || issue.annotationText;
+    if (comment) {
+      markdown += `> ${escapeMarkdown(comment)}\n\n`;
     } else {
       markdown += `> _${escapeMarkdown(
         issue.transcriptionWarning || 'No narration was associated with this marked issue.',

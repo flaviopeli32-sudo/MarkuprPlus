@@ -14,7 +14,7 @@ export interface AnnotationScene {
 const MAX_STROKE_POINTS = 2_000;
 const MAX_COMPLETED_STROKES = 250;
 const ALLOWED_COLORS = new Set<AnnotationColor>(['#ff3b30', '#ffcc00', '#34c759', '#0a84ff']);
-const ALLOWED_TOOLS = new Set(['freehand', 'circle', 'highlight']);
+const ALLOWED_TOOLS = new Set(['freehand', 'circle', 'highlight', 'text']);
 
 export function createAnnotationScene(): AnnotationScene {
   return { completedStrokes: [], activeStroke: null, cursor: null };
@@ -52,7 +52,7 @@ function capPoints(points: NormalizedPoint[]): NormalizedPoint[] {
 }
 
 function enoughPoints(stroke: AnnotationStroke): boolean {
-  return stroke.points.length >= 2;
+  return stroke.tool === 'text' ? Boolean(stroke.text) : stroke.points.length >= 2;
 }
 
 export function reduceAnnotationEvent(
@@ -135,6 +135,38 @@ function drawCircleStroke(
   context.stroke();
 }
 
+function drawLabel(
+  context: CanvasRenderingContext2D,
+  stroke: AnnotationStroke,
+  viewport: { width: number; height: number },
+): void {
+  const size = Math.max(10, Math.round(stroke.width * Math.min(viewport.width, viewport.height)));
+  context.font = `600 ${size}px "Segoe UI", sans-serif`;
+  context.textBaseline = 'top';
+  const limit = Math.min(viewport.width * 0.8, size * 32);
+  const lines: string[] = [];
+  let line = '';
+  for (const char of stroke.text || '') {
+    if (line && context.measureText(line + char).width > limit) {
+      lines.push(line);
+      line = '';
+    }
+    line += char;
+  }
+  lines.push(line);
+  const pad = size * 0.45;
+  const width = Math.max(...lines.map((s) => context.measureText(s).width)) + 2 * pad;
+  const height = lines.length * size * 1.3 + 2 * pad;
+  const x = Math.max(0, Math.min(viewport.width - width, stroke.points[0].x * viewport.width));
+  const y = Math.max(0, Math.min(viewport.height - height, stroke.points[0].y * viewport.height));
+  context.fillStyle = '#101722';
+  context.fillRect(x, y, width, height);
+  context.fillStyle = stroke.color;
+  context.fillRect(x, y, size * 0.2, height);
+  context.fillStyle = '#fff';
+  lines.forEach((s, i) => context.fillText(s, x + pad, y + pad + i * size * 1.3));
+}
+
 function drawStroke(
   context: CanvasRenderingContext2D,
   stroke: AnnotationStroke,
@@ -146,7 +178,8 @@ function drawStroke(
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.globalAlpha = stroke.tool === 'highlight' ? 0.32 : 1;
-  if (stroke.tool === 'circle') drawCircleStroke(context, stroke, viewport);
+  if (stroke.tool === 'text') drawLabel(context, stroke, viewport);
+  else if (stroke.tool === 'circle') drawCircleStroke(context, stroke, viewport);
   else drawLineStroke(context, stroke, viewport);
   context.restore();
 }

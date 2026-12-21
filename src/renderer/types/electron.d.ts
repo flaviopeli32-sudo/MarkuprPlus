@@ -36,6 +36,7 @@ import type {
   AnalysisModelOption,
   ModelAnalysisProvider,
   AnnotationEvent,
+  AnnotationSubmission,
   AnnotationMode,
   AnnotationStatePayload,
   CaptureOverlayState,
@@ -110,7 +111,7 @@ interface CaptureOverlayAPI {
   confirmTarget: (target: CaptureTarget) => Promise<{ success: boolean; error?: string }>;
   cancel: () => Promise<{ success: boolean }>;
   setSelectionMode: (mode: CaptureSelectionMode) => Promise<{ success: boolean; error?: string }>;
-  sendAnnotation: (event: AnnotationEvent) => Promise<{ success: boolean; error?: string }>;
+  sendAnnotation: (event: AnnotationSubmission) => Promise<{ success: boolean; error?: string }>;
   onStateChange: (callback: (state: CaptureOverlayState) => void) => Unsubscribe;
 }
 

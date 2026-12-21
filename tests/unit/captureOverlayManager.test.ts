@@ -940,3 +940,40 @@ describe('CaptureOverlayManager annotation lifecycle', () => {
     expect(windows[0].destroy).toHaveBeenCalledOnce();
   });
 });
+
+it('keeps pasted text with the drawing until Done and ignores Ctrl releases while typing', async () => {
+  const { manager, windows, inputMonitor, committedIssues, host } = createHarness();
+  const sessionId = 'session-1';
+  await manager.beginAnnotation(sessionId, windowTarget, 500);
+  const id = windows[0].webContents.id;
+  inputMonitor.emit(inputSample(1));
+  inputMonitor.emit(inputSample(2, { modifierDown: true }));
+  const stroke = {
+    id: 'circle1', tool: 'circle', color: '#ff3b30', width: 0.008,
+    points: [{ x: 0.1, y: 0.1 }, { x: 0.4, y: 0.4 }],
+  } as const;
+  expect(manager.submitAnnotationEvent(id, {
+    type: 'stroke-start', sessionId, stroke: { ...stroke, points: [...stroke.points] },
+  }).success).toBe(true);
+  manager.submitAnnotationEvent(id, { type: 'stroke-end', sessionId, strokeId: stroke.id });
+  const begin = { type: 'text-edit', sessionId, action: 'begin' } as const;
+  expect(manager.submitAnnotationEvent(id + 100, begin).success).toBe(false);
+  expect(manager.submitAnnotationEvent(id, begin).success).toBe(true);
+  inputMonitor.emit(inputSample(3, { modifierDown: false }));
+  inputMonitor.emit(inputSample(4, { modifierDown: true }));
+  inputMonitor.emit(inputSample(5, { modifierDown: false }));
+  const label = { ...stroke, points: [stroke.points[0]], id: 'label', tool: 'text' as const };
+  expect(manager.submitAnnotationEvent(id, {
+    ...begin, action: 'save', stroke: { ...label, text: 'a'.repeat(501) },
+  }).success).toBe(false);
+  expect(manager.submitAnnotationEvent(id, {
+    ...begin, action: 'save', stroke: { ...label, text: 'Più spazio' },
+  }).success).toBe(true);
+  expect(windows[0].setFocusable).toHaveBeenLastCalledWith(false);
+  expect(committedIssues).toHaveLength(0);
+  expect(host.webContents.send.mock.calls.some(([, e]) => e.type === 'snapshot-request')).toBe(false);
+  manager.setAnnotationMode('interact');
+  expect(manager.finalizePendingIssue()).toMatchObject({
+    tools: ['circle', 'text'], annotationText: 'Più spazio', snapshotRevision: 1,
+  });
+});

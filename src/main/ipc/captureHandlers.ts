@@ -15,7 +15,7 @@ import {
   type CaptureSource,
   type AudioDevice,
   type FocusedElementHint,
-  type AnnotationEvent,
+  type AnnotationSubmission,
   type AnnotationMode,
   type CaptureTarget,
   MAX_MARKED_SCREENSHOT_BYTES,
@@ -258,7 +258,7 @@ export function registerCaptureHandlers(ctx: IpcContext): void {
     if (!annotationEvent || typeof annotationEvent !== 'object') {
       return { success: false, error: 'Invalid annotation event.' };
     }
-    return captureOverlayManager.submitAnnotationEvent(event.sender.id, annotationEvent as AnnotationEvent);
+    return captureOverlayManager.submitAnnotationEvent(event.sender.id, annotationEvent as AnnotationSubmission);
   });
 
   ipcMain.handle(
