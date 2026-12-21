@@ -54,6 +54,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const textInput = useRef<HTMLInputElement>(null);
   const direction = annotationDirection(
     overlayState.modifierKey ?? 'Command',
     overlayState.modifierInputAvailable !== false,
@@ -233,7 +234,10 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         const point = pointFromEvent(event);
         if (!point || event.button !== 0) return;
         if (editing) {
+          // Keep the browser's default mouse focus from stealing the new input.
+          event.preventDefault();
           setAnchor(point);
+          textInput.current?.focus();
           return;
         }
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -273,6 +277,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       {editing && anchor && (
         <input
           data-annotation-control
+          ref={textInput}
           autoFocus
           aria-label="Annotation text"
           placeholder="Type or paste · Enter ✓ · Esc ×"
