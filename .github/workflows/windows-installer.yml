@@ -1,0 +1,34 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-installer.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build unsigned Windows x64 setup
+        run: npx --no-install electron-builder --win nsis --x64 --publish never --config electron-builder.yml
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: npm run verify:package
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MarkuprPlus-Windows-x64
+          path: release/markuprplus-Setup-*.exe
+          if-no-files-found: error
