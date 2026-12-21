@@ -108,7 +108,7 @@ interface CaptureAPI {
 
 interface CaptureOverlayAPI {
   openStill: () => Promise<void>;
-  finishStill: (png: Uint8Array | null) => Promise<{ error?: string }>;
+  finishStill: (png: Uint8Array | null, note?: string) => Promise<{ error?: string }>;
   getState: () => Promise<CaptureOverlayState | null>;
   confirmTarget: (target: CaptureTarget) => Promise<{ success: boolean; error?: string }>;
   cancel: () => Promise<{ success: boolean }>;
@@ -429,6 +429,7 @@ export interface MarkuprXAPI {
   // Domain APIs
   session: SessionAPI;
   capture: CaptureAPI;
+  bundles: import('../../shared/types').BundleAPI;
   captureOverlay: CaptureOverlayAPI;
   audio: AudioAPI;
   screenRecording: ScreenRecordingAPI;

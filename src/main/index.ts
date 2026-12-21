@@ -89,6 +89,7 @@ import {
   getFinalizedScreenRecordings,
   getMarkedIssueArtifactStore,
 } from './ipc';
+import { registerBundleHandlers } from './output/BundleHandlers';
 import { chooseScreen, saveStill } from './capture/StillScreenshot';
 import { probeCaptureContext } from './capture/CaptureContextProbe';
 import { captureOverlayManager } from './capture/CaptureOverlayManager';
@@ -97,7 +98,6 @@ import {
   resolveCaptureTarget,
 } from './capture/CaptureSessionLifecycle';
 import {
-  extractAiFrameHintsFromMarkdown,
   appendExtractedFramesToReport,
   appendTranscriptionFailureToReport,
   syncExtractedFrameMetadata,
@@ -120,7 +120,6 @@ import {
 import {
   attachFallbackFramesToMarkedIssues,
   captureContextsToKeyMoments,
-  removeClaimedTranscriptFrames,
   nearestCaptureContext,
 } from './pipeline/CaptureMomentHints';
 import { protectRendererNavigation } from './security/NavigationGuard';
@@ -818,7 +817,7 @@ function registerStillHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.STILL_OPEN, async (event) => {
     if (event.sender === mainWindow?.webContents) await openStill();
   });
-  ipcMain.handle(IPC_CHANNELS.STILL_FINISH, async (event, png: Uint8Array | null) => {
+  ipcMain.handle(IPC_CHANNELS.STILL_FINISH, async (event, png: Uint8Array | null, note: unknown = '') => {
     const state = captureOverlayManager.getOverlayState(event.sender.id);
     if (state?.kind !== 'annotation' || !state.still || savingStill) {
       return { error: 'No active screenshot.' };
@@ -827,7 +826,7 @@ function registerStillHandlers(): void {
     try {
       if (png !== null) {
         const path = await saveStill(settingsManager?.get('outputDirectory') || fileManager.getOutputDirectory(),
-          new Date(state.still.capturedAt), png);
+          new Date(state.still.capturedAt), png, typeof note === 'string' ? note.slice(0, 130000) : '');
         if (Notification.isSupported()) {
           const note = new Notification({ title: 'Screenshot saved', body: path, silent: true });
           note.on('click', () => shell.showItemInFolder(path));
@@ -1161,7 +1160,7 @@ async function stopSession(): Promise<{
   let aiDurationMs = 0;
   let saveDurationMs = 0;
   let postProcessDurationMs = 0;
-  let aiFrameHintCount = 0;
+  const aiFrameHintCount = 0;
   let stopPhaseTicker: NodeJS.Timeout | null = null;
   let stopPhasePercent = 6;
 
@@ -1278,10 +1277,9 @@ async function stopSession(): Promise<{
     windowsTaskbar?.setProgress(0.33);
     emitProcessingProgress(24, 'analyzing');
 
-    // Generate output through the explicitly selected analysis provider.
-    // The pipeline always retains a rule-based document as its safety net.
+    // Closing a session must never submit a report to an external provider.
     console.log(
-      `[Main:stopSession] Step 2/6: Running AI analysis pipeline ` +
+      `[Main:stopSession] Step 2/6: Preparing local report ` +
       `(settingsManager ${settingsManager ? 'available' : 'NOT available'}, ` +
       `hasTranscript=${hasTranscript}, hasRecording=${hasRecording})...`
     );
@@ -1297,6 +1295,7 @@ async function stopSession(): Promise<{
     let aiFallbackReason: string | undefined;
     const { document } = settingsManager
       ? await aiProcessSession(session, {
+          localOnly: true,
           settingsManager,
           projectName: session.metadata?.sourceName || 'Feedback Session',
           screenshotDir: './screenshots',
@@ -1409,22 +1408,22 @@ async function stopSession(): Promise<{
     // Progress and completion events are sent to the renderer via IPC.
     let postProcessResult: PostProcessResult | null = null;
     const captureContexts = getSessionCaptureContexts(session);
-    const aiMomentHints = extractAiFrameHintsFromMarkdown(
-      document.content,
-      providedTranscriptSegments
-    );
+    const videoStart = session.metadata.videoStartTime || recordingArtifact?.startTime || session.startTime;
+    const manualMoments = captureContexts.filter((cue) => cue.trigger === 'manual')
+      .map((cue) => ({ timestamp: Math.max(0, (cue.recordedAt - videoStart) / 1000),
+        reason: 'Manual screenshot', confidence: 1 }));
     const annotationMomentHints = captureContextsToKeyMoments(
       captureContexts,
       session.metadata.videoStartTime || recordingArtifact?.startTime || session.startTime,
       finalizedMarkedIssues,
     );
-    const frameMomentHints = [...aiMomentHints, ...annotationMomentHints];
-    aiFrameHintCount = aiMomentHints.length;
+    const frameMomentHints = [...manualMoments, ...annotationMomentHints]
+      .sort((a, b) => a.timestamp - b.timestamp);
 
     console.log(
       `[Main:stopSession] Step 5/6: Post-processing pipeline ` +
       `(${providedTranscriptSegments.length} pre-provided segments, ` +
-      `${aiMomentHints.length} AI frame hints, ${annotationMomentHints.length} annotation hints, ` +
+      `${manualMoments.length} manual captures, ${annotationMomentHints.length} annotation hints, ` +
       `hasAudio=${!!audioArtifact}, hasRecording=${!!recordingArtifact})...`
     );
 
@@ -1437,6 +1436,7 @@ async function stopSession(): Promise<{
           audioPath: audioArtifact?.path ?? '',
           sessionDir: saveResult.sessionDir,
           aiMomentHints: frameMomentHints,
+          explicitFramesOnly: true,
           transcriptSegments:
             providedTranscriptSegments.length > 0
               ? providedTranscriptSegments
@@ -1503,11 +1503,6 @@ async function stopSession(): Promise<{
       session.metadata.markedIssues = structuredClone(finalizedMarkedIssues);
       sessionController.setMarkedIssues(finalizedMarkedIssues);
       if (postProcessResult) {
-        postProcessResult.extractedFrames = removeClaimedTranscriptFrames(
-          postProcessResult.extractedFrames,
-          postProcessResult.transcriptSegments,
-          finalizedMarkedIssues,
-        );
         postProcessResult.markedIssues = structuredClone(finalizedMarkedIssues);
       }
       const ordinaryFrameCount = postProcessResult?.extractedFrames
@@ -2039,6 +2034,8 @@ app.whenReady().then(async () => {
   }
 
   registerStillHandlers();
+  registerBundleHandlers(() => mainWindow, () => fileManager.getOutputDirectory(),
+    () => settingsManager?.get('outputDirectory') || fileManager.getOutputDirectory());
   captureOverlayManager.configure({
     getHostWindow: () => mainWindow,
     onAnnotationEvent: handleAnnotationEvent,

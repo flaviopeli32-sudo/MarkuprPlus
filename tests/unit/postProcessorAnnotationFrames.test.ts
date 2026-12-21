@@ -90,3 +90,16 @@ describe('PostProcessor annotation-only frames', () => {
     ]);
   });
 });
+
+it('does not sample periodic frames when screenshots are already saved', async () => {
+  const analyzer = { analyze: vi.fn() };
+  const extractor = { extract: vi.fn() };
+  const processor = new PostProcessor(analyzer as unknown as TranscriptAnalyzer, extractor as unknown as FrameExtractor);
+  const result = await processor.process({
+    videoPath: '/tmp/recording.webm', audioPath: '', sessionDir: '/tmp/report',
+    aiMomentHints: [], explicitFramesOnly: true,
+  });
+  expect(result.extractedFrames).toEqual([]);
+  expect(analyzer.analyze).not.toHaveBeenCalled();
+  expect(extractor.extract).not.toHaveBeenCalled();
+});

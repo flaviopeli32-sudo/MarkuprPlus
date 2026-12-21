@@ -235,7 +235,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         if (!blob) throw new Error('Cannot create PNG');
         png = new Uint8Array(await blob.arrayBuffer());
       }
-      const result = await window.markuprx.captureOverlay.finishStill(png);
+      const note = sceneRef.current.completedStrokes.map((stroke) => stroke.text).filter(Boolean).join(' · ');
+      const result = await window.markuprx.captureOverlay.finishStill(png, note);
       if (result.error) setError(result.error);
     } catch (reason) {
       setError(String(reason));

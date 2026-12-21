@@ -59,6 +59,7 @@ export interface PostProcessOptions {
   sessionDir: string;
   transcriptSegments?: TranscriptSegment[];
   aiMomentHints?: KeyMoment[];
+  explicitFramesOnly?: boolean;
   onProgress?: (progress: PostProcessProgress) => void;
 }
 
@@ -236,7 +237,12 @@ export class PostProcessor {
       message: 'Analyzing transcript for key moments...',
     });
 
-    const keyMoments = this.analyzer.analyze(segments, aiMomentHints || []);
+    const keyMoments = options.explicitFramesOnly
+      ? aiMomentHints || []
+      : this.analyzer.analyze(segments, aiMomentHints || []);
+    if (options.explicitFramesOnly && (!videoPath || !keyMoments.length)) {
+      return { transcriptSegments: segments, extractedFrames: [], reportPath: sessionDir };
+    }
 
     emitProgress({
       step: 'analyzing',
@@ -264,7 +270,8 @@ export class PostProcessor {
       const extractionResult = await this.extractor.extract({
         videoPath,
         timestamps,
-        ...(hasMarkedIssueMoments ? { moments: keyMoments } : {}),
+        ...(hasMarkedIssueMoments || options.explicitFramesOnly ? { moments: keyMoments } : {}),
+        ...(options.explicitFramesOnly ? { maxFrames: keyMoments.length } : {}),
         outputDir: sessionDir,
       });
 

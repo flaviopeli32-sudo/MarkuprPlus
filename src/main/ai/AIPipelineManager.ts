@@ -20,6 +20,7 @@ export interface PipelineDependencies {
 }
 
 export interface PipelineProcessOptions {
+  localOnly?: boolean;
   settingsManager: ISettingsManager;
   projectName?: string;
   screenshotDir?: string;
@@ -139,7 +140,7 @@ export async function processSession(
   const startedAt = Date.now();
   const projectName = options.projectName || session.metadata?.sourceName || 'Feedback Session';
   const screenshotDir = options.screenshotDir || './screenshots';
-  const provider = options.settingsManager.get('analysisProvider') || 'anthropic-api';
+  const provider = options.localOnly ? 'rules' : options.settingsManager.get('analysisProvider') || 'anthropic-api';
 
   console.log('[AIPipelineManager] Generating rule-based output as safety net...');
   const freeDocument = generateFreeTierDocument(session, projectName, screenshotDir);

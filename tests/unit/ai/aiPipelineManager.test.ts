@@ -242,3 +242,12 @@ describe('AIPipelineManager provider routing', () => {
     expect(result.document.content).toContain('AI analysis unavailable; Local Rules used');
   });
 });
+
+it('keeps local saves offline even when Codex is selected', async () => {
+  const createProviderRegistry = vi.fn();
+  const result = await processSession(sessionFixture, {
+    settingsManager: settings('codex-cli'), localOnly: true, dependencies: { createProviderRegistry },
+  });
+  expect(result.pipelineOutput.actualProvider).toBe('rules');
+  expect(createProviderRegistry).not.toHaveBeenCalled();
+});

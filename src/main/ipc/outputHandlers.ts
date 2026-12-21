@@ -207,6 +207,7 @@ export function registerOutputHandlers(ctx: IpcContext): void {
       const settingsManager = getSettingsManager();
       const { document } = settingsManager
         ? await aiProcessSession(session, {
+            localOnly: true,
             settingsManager,
             projectName: session.metadata?.sourceName || 'Feedback Session',
             screenshotDir: './screenshots',

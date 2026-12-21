@@ -209,7 +209,7 @@ export const AdvancedTab: React.FC<{
       description="Keys are stored locally and only used for their named service."
     >
       <div style={styles.settingDescription}>
-        OpenAI is an optional cloud transcription fallback. Report generation uses the provider and model selected above.
+        OpenAI is an optional cloud transcription fallback. Desktop reports are saved locally. Codex rewriting is optional at export.
       </div>
     </SettingsSection>
 

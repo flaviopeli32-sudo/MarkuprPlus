@@ -426,6 +426,8 @@ export const IPC_CHANNELS = {
   CAPTURE_ANNOTATION_SET_MODE: 'markuprx:capture:annotation-set-mode',
   CAPTURE_STAGE_MARKED_ISSUE_CANDIDATE: 'markuprx:capture:stage-marked-issue-candidate',
   CAPTURE_OVERLAY_GET_STATE: 'markuprx:capture-overlay:get-state',
+  BUNDLE_LIST: 'markuprx:bundle:list',
+  BUNDLE_EXPORT: 'markuprx:bundle:export',
   STILL_OPEN: 'markuprx:still:open',
   STILL_FINISH: 'markuprx:still:finish',
   CAPTURE_OVERLAY_CONFIRM: 'markuprx:capture-overlay:confirm',
@@ -800,6 +802,30 @@ export interface ReviewSessionMetadata {
 /**
  * Complete review session for SessionReview component (renderer-safe)
  */
+export interface BundleSource {
+  id: string;
+  title: string;
+  photos: number;
+  audio: boolean;
+  video: boolean;
+  diagnostics: boolean;
+}
+
+export interface BundleOptions {
+  id: string;
+  markdown: boolean;
+  photos: boolean;
+  audio: boolean;
+  video: boolean;
+  diagnostics: boolean;
+  codex: boolean;
+}
+
+export interface BundleAPI {
+  list(): Promise<BundleSource[]>;
+  export(options: BundleOptions): Promise<{ message: string; folder: string }>;
+}
+
 export interface ReviewSession {
   id: string;
   startTime: number;

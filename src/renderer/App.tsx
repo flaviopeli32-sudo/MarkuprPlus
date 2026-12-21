@@ -13,6 +13,7 @@ import {
   RecordingOverlay,
   ProcessingOverlay,
 } from './components';
+import { AnnotationExport } from './components/AnnotationExport';
 import { SessionHistory } from './components/SessionHistory';
 import { ToggleRecordingHint, ManualScreenshotHint, PauseResumeHint } from './components/HotkeyHint';
 import StatusIndicator from './components/StatusIndicator';
@@ -120,7 +121,9 @@ function findHotkeyRegistrationResult(
 // ============================================================================
 
 const App: React.FC = () => {
+  const [exportOpen, setExportOpen] = useState(false);
   const recording = useRecording();
+  const canExport = recording.state === 'idle' || recording.state === 'complete';
   const processing = useProcessing();
   const ui = useUI();
   const applyHotkeyConfig = ui.applyHotkeyConfig;
@@ -268,6 +271,8 @@ const App: React.FC = () => {
 
   return (
     <div className={`ff-shell ff-shell--${recording.state}${ui.isHudMode ? ' ff-shell--hud' : ''}`}>
+      {exportOpen && <AnnotationExport preferred={showReviewSurface ? recording.sessionDir : null}
+        close={() => setExportOpen(false)} />}
       {/* === Global overlays === */}
       {overlayVisibility.recovery && recording.incompleteSession && (
         <CrashRecoveryDialog
@@ -346,6 +351,7 @@ const App: React.FC = () => {
             onSave={handleReviewSave}
             onCopy={recording.copyReportPath}
             onOpenFolder={recording.openReportFolder}
+            onExportNotes={() => setExportOpen(true)}
             onClose={recording.reviewClose}
           />
         )}
@@ -446,10 +452,10 @@ const App: React.FC = () => {
           <button
             className="ff-shell__secondary-btn"
             type="button"
-            onClick={recording.togglePause}
-            disabled={ui.pauseActionDisabled}
+            onClick={canExport ? () => setExportOpen(true) : recording.togglePause}
+            disabled={!canExport && ui.pauseActionDisabled}
           >
-            {recording.isPaused ? 'Resume Session' : 'Pause Session'} (<PauseResumeHint inline />)
+            {canExport ? 'Esporta annotazioni' : <>{recording.isPaused ? 'Resume Session' : 'Pause Session'} (<PauseResumeHint inline />)</>}
           </button>
 
           <button
@@ -476,19 +482,10 @@ const App: React.FC = () => {
           )}
         </section>
 
-        {recording.state === 'idle' && ui.settings && ui.settings.analysisProvider !== 'rules' && (
-          <section className="ff-shell__byok-cta" data-ready={ui.analysisProviderViewState.ready}>
-            <p className="ff-shell__byok-title">{ui.analysisProviderViewState.title}</p>
-            <p className="ff-shell__byok-detail">{ui.analysisProviderViewState.detail}</p>
-            {ui.analysisProviderViewState.actionLabel && (
-              <button
-                type="button"
-                className="ff-shell__byok-btn"
-                onClick={() => ui.setCurrentView('settings')}
-              >
-                {ui.analysisProviderViewState.actionLabel}
-              </button>
-            )}
+        {recording.state === 'idle' && (
+          <section className="ff-shell__byok-cta" data-ready="true">
+            <p className="ff-shell__byok-title">Report locale</p>
+            <p className="ff-shell__byok-detail">Codex solo su richiesta in Esporta annotazioni.</p>
           </section>
         )}
 

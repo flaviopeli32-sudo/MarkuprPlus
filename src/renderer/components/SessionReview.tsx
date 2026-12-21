@@ -45,6 +45,7 @@ interface SessionReviewProps {
   onSave: (session: ReviewDraftState['session'], sessionKey: string, revision: number) => Promise<void>;
   onCopy: () => void;
   onOpenFolder: () => void;
+  onExportNotes?: () => void;
   onClose: () => void;
 }
 
@@ -701,6 +702,7 @@ const SessionReview: React.FC<SessionReviewProps> = ({
   onSave,
   onCopy,
   onOpenFolder,
+  onExportNotes,
   onClose,
 }) => {
   const { colors } = useTheme();
@@ -933,7 +935,9 @@ const SessionReview: React.FC<SessionReviewProps> = ({
         )}
         contentLabel="Feedback items"
         footer={(
-          <div className="ff-review-actions">
+          <div className="ff-review-actions" style={onExportNotes ? { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' } : undefined}>
+            {onExportNotes && <button type="button" disabled={hasChanges || !!draft.editing || draft.savingRevision !== null}
+              onClick={onExportNotes}>Esporta</button>}
             <button type="button" onClick={onOpenFolder}>Open Folder</button>
             <button type="button" onClick={onCopy}>Copy</button>
             <button
