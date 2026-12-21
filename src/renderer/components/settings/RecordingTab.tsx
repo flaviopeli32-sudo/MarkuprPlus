@@ -56,29 +56,37 @@ export const RecordingTab: React.FC<{
       />
     </SettingsSection>
 
-    <SettingsSection title="Screenshot Timing">
-      <SliderSetting
-        label="Pause Threshold"
-        description="How long to pause before capturing a screenshot"
-        value={settings.pauseThreshold}
-        min={500}
-        max={3000}
-        step={100}
-        unit="ms"
-        formatValue={(v) => `${(v / 1000).toFixed(1)}s`}
-        onChange={(value) => onSettingChange('pauseThreshold', value)}
+    <SettingsSection title="Screenshot">
+      <ToggleSetting
+        label="Screenshot automatici"
+        description="A fine registrazione estrae immagini dal video. Se disattivato, salva solo le tue catture e annotazioni."
+        value={settings.automaticScreenshots === true}
+        onChange={(value) => onSettingChange('automaticScreenshots', value)}
       />
-      <SliderSetting
-        label="Minimum Time Between Captures"
-        description="Prevent too many screenshots in quick succession"
-        value={settings.minTimeBetweenCaptures}
-        min={300}
-        max={2000}
-        step={100}
-        unit="ms"
-        formatValue={(v) => `${(v / 1000).toFixed(1)}s`}
-        onChange={(value) => onSettingChange('minTimeBetweenCaptures', value)}
-      />
+      {settings.automaticScreenshots && <>
+        <SliderSetting
+          label="Pause Threshold"
+          description="How long to pause before capturing a screenshot"
+          value={settings.pauseThreshold}
+          min={500}
+          max={3000}
+          step={100}
+          unit="ms"
+          formatValue={(v) => `${(v / 1000).toFixed(1)}s`}
+          onChange={(value) => onSettingChange('pauseThreshold', value)}
+        />
+        <SliderSetting
+          label="Minimum Time Between Captures"
+          description="Prevent too many screenshots in quick succession"
+          value={settings.minTimeBetweenCaptures}
+          min={300}
+          max={2000}
+          step={100}
+          unit="ms"
+          formatValue={(v) => `${(v / 1000).toFixed(1)}s`}
+          onChange={(value) => onSettingChange('minTimeBetweenCaptures', value)}
+        />
+      </>}
     </SettingsSection>
   </div>
 );

@@ -31,10 +31,10 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-Item release/markuprplus-Setup-*.exe
-          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes-Setup-x64.exe'
-          Get-FileHash release/MarkuprPlus-Notes-Setup-x64.exe -Algorithm SHA256 | Format-List
+          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes2-Setup-x64.exe'
+          Get-FileHash release/MarkuprPlus-Notes2-Setup-x64.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v6
         with:
           name: MarkuprPlus-Windows-x64
-          path: release/MarkuprPlus-Notes-Setup-x64.exe
+          path: release/MarkuprPlus-Notes2-Setup-x64.exe
           if-no-files-found: error

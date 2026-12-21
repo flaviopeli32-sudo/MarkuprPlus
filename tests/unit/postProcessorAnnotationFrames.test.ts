@@ -97,9 +97,33 @@ it('does not sample periodic frames when screenshots are already saved', async (
   const processor = new PostProcessor(analyzer as unknown as TranscriptAnalyzer, extractor as unknown as FrameExtractor);
   const result = await processor.process({
     videoPath: '/tmp/recording.webm', audioPath: '', sessionDir: '/tmp/report',
-    aiMomentHints: [], explicitFramesOnly: true,
+    aiMomentHints: [], transcriptSegments: [{ text: 'test', startTime: 0, endTime: 60, confidence: 1 }],
+    recordingCapture: { automatic: false, duration: 60, pause: 1.5, spacing: 0.5, annotated: [] },
   });
   expect(result.extractedFrames).toEqual([]);
   expect(analyzer.analyze).not.toHaveBeenCalled();
   expect(extractor.extract).not.toHaveBeenCalled();
+});
+
+it('samples silent video only when opted in and respects manual and annotated moments', async () => {
+  const extract = vi.fn().mockResolvedValue({ ffmpegAvailable: true, frames: [] });
+  const processor = new PostProcessor(undefined, { extract } as unknown as FrameExtractor);
+  const result = await processor.process({
+    videoPath: '/tmp/recording.webm', audioPath: '', sessionDir: '/tmp/report',
+    aiMomentHints: [{ timestamp: 15.1, reason: 'Manual screenshot', confidence: 1 }],
+    recordingCapture: { automatic: true, duration: 60, pause: 1.5, spacing: 0.5, annotated: [30.1] },
+  });
+  expect(result.transcriptSegments).toEqual([]);
+  expect(extract.mock.calls[0][0].timestamps).toEqual([0.35, 15.1, 45, 60]);
+});
+
+it('keeps manual captures with automatic screenshots disabled', async () => {
+  const extract = vi.fn().mockResolvedValue({ ffmpegAvailable: true, frames: [] });
+  const processor = new PostProcessor(undefined, { extract } as unknown as FrameExtractor);
+  await processor.process({
+    videoPath: '/tmp/recording.webm', audioPath: '', sessionDir: '/tmp/report',
+    aiMomentHints: [{ timestamp: 12, reason: 'Manual screenshot', confidence: 1 }],
+    recordingCapture: { automatic: false, duration: 60, pause: 1.5, spacing: 0.5, annotated: [] },
+  });
+  expect(extract.mock.calls[0][0].timestamps).toEqual([12]);
 });

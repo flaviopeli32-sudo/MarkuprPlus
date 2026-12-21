@@ -536,6 +536,7 @@ export function useSettingsPanel(isOpen: boolean, onClose: () => void, initialTa
       defaultCountdown: DEFAULT_SETTINGS.defaultCountdown,
       showTranscriptionPreview: DEFAULT_SETTINGS.showTranscriptionPreview,
       showAudioWaveform: DEFAULT_SETTINGS.showAudioWaveform,
+      automaticScreenshots: DEFAULT_SETTINGS.automaticScreenshots,
       audioDeviceId: DEFAULT_SETTINGS.audioDeviceId,
       pauseThreshold: DEFAULT_SETTINGS.pauseThreshold,
       minTimeBetweenCaptures: DEFAULT_SETTINGS.minTimeBetweenCaptures,

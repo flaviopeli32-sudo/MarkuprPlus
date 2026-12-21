@@ -1436,7 +1436,13 @@ async function stopSession(): Promise<{
           audioPath: audioArtifact?.path ?? '',
           sessionDir: saveResult.sessionDir,
           aiMomentHints: frameMomentHints,
-          explicitFramesOnly: true,
+          recordingCapture: {
+            automatic: settingsManager?.get('automaticScreenshots') === true,
+            duration: Math.max(0, ((session.endTime ?? videoStart) - videoStart) / 1000),
+            pause: (settingsManager?.get('pauseThreshold') ?? 1500) / 1000,
+            spacing: (settingsManager?.get('minTimeBetweenCaptures') ?? 500) / 1000,
+            annotated: finalizedMarkedIssues.map((issue) => issue.fallbackVideoTimestamp),
+          },
           transcriptSegments:
             providedTranscriptSegments.length > 0
               ? providedTranscriptSegments

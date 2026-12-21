@@ -59,7 +59,14 @@ export interface PostProcessOptions {
   sessionDir: string;
   transcriptSegments?: TranscriptSegment[];
   aiMomentHints?: KeyMoment[];
-  explicitFramesOnly?: boolean;
+  /** Desktop recording preferences. Times are expressed in seconds. */
+  recordingCapture?: {
+    automatic: boolean;
+    duration: number;
+    pause: number;
+    spacing: number;
+    annotated: number[];
+  };
   onProgress?: (progress: PostProcessProgress) => void;
 }
 
@@ -209,7 +216,10 @@ export class PostProcessor {
       }
     }
 
-    const hasVideoMomentHints = Boolean(videoPath) && Boolean(aiMomentHints?.length);
+    const capture = options.recordingCapture;
+    const automatic = Boolean(capture?.automatic && videoPath);
+    const hasVideoMomentHints = Boolean(videoPath) && Boolean(aiMomentHints?.length
+      || (automatic && capture && Number.isFinite(capture.duration) && capture.duration > 0));
     if (segments.length === 0 && !hasVideoMomentHints) {
       this.log('No transcript segments found, returning empty result');
       emitProgress({
@@ -237,10 +247,21 @@ export class PostProcessor {
       message: 'Analyzing transcript for key moments...',
     });
 
-    const keyMoments = options.explicitFramesOnly
-      ? aiMomentHints || []
-      : this.analyzer.analyze(segments, aiMomentHints || []);
-    if (options.explicitFramesOnly && (!videoPath || !keyMoments.length)) {
+    const requested = aiMomentHints || [];
+    const keyMoments = capture ? [...requested] : this.analyzer.analyze(segments, requested);
+    if (capture && automatic) {
+      // Silence still has a video timeline. Keep this interval out of the transcript.
+      const timeline = segments.length ? segments
+        : [{ text: '', startTime: 0, endTime: capture.duration, confidence: 0 }];
+      const reserved = [...capture.annotated, ...requested.map((item) => item.timestamp)];
+      for (const moment of this.analyzer.analyze(timeline, [], capture.pause)) {
+        if (reserved.some((time) => Math.abs(time - moment.timestamp) < capture.spacing)) continue;
+        keyMoments.push(moment);
+        reserved.push(moment.timestamp);
+      }
+      keyMoments.sort((a, b) => a.timestamp - b.timestamp);
+    }
+    if (capture && (!videoPath || !keyMoments.length)) {
       return { transcriptSegments: segments, extractedFrames: [], reportPath: sessionDir };
     }
 
@@ -270,8 +291,8 @@ export class PostProcessor {
       const extractionResult = await this.extractor.extract({
         videoPath,
         timestamps,
-        ...(hasMarkedIssueMoments || options.explicitFramesOnly ? { moments: keyMoments } : {}),
-        ...(options.explicitFramesOnly ? { maxFrames: keyMoments.length } : {}),
+        ...(hasMarkedIssueMoments || capture ? { moments: keyMoments } : {}),
+        ...(capture ? { maxFrames: keyMoments.length } : {}),
         outputDir: sessionDir,
       });
 

@@ -112,6 +112,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   defaultCountdown: 0,
   showTranscriptionPreview: true,
   showAudioWaveform: true,
+  automaticScreenshots: false,
 
   // Capture
   pauseThreshold: 1500,
@@ -158,6 +159,7 @@ const SETTINGS_SCHEMA = {
   defaultCountdown: { type: 'number', enum: [0, 3, 5] },
   showTranscriptionPreview: { type: 'boolean' },
   showAudioWaveform: { type: 'boolean' },
+  automaticScreenshots: { type: 'boolean' },
   pauseThreshold: { type: 'number', minimum: 500, maximum: 3000 },
   minTimeBetweenCaptures: { type: 'number', minimum: 300, maximum: 2000 },
   imageFormat: { type: 'string', enum: ['png', 'jpeg'] },
@@ -323,6 +325,9 @@ export class SettingsManager implements ISettingsManager {
     switch (key) {
       case 'uiLanguage':
         return isUiLanguage(value);
+
+      case 'automaticScreenshots':
+        return typeof value === 'boolean';
 
       case 'pauseThreshold':
         return typeof value === 'number' && value >= 500 && value <= 3000;

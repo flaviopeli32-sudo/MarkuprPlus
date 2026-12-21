@@ -57,7 +57,8 @@ export class TranscriptAnalyzer {
    * @param aiHints - Optional AI-informed key-moment hints to merge
    * @returns Array of key moments sorted by timestamp, capped at 20
    */
-  analyze(segments: TranscriptSegment[], aiHints: KeyMoment[] = []): KeyMoment[] {
+  analyze(segments: TranscriptSegment[], aiHints: KeyMoment[] = [],
+    pauseSeconds = PAUSE_THRESHOLD_SECONDS): KeyMoment[] {
     if (segments.length === 0) {
       return this.finalizeMoments(
         aiHints.filter((hint) => Number.isFinite(hint.timestamp)).map((hint) => this.normalizeHint(hint)),
@@ -87,7 +88,7 @@ export class TranscriptAnalyzer {
       const curr = segments[i];
       const gap = curr.startTime - prev.endTime;
 
-      if (gap >= PAUSE_THRESHOLD_SECONDS) {
+      if (gap >= pauseSeconds) {
         // Place the key moment at the start of the pause (end of previous segment)
         moments.push({
           timestamp: prev.endTime,

@@ -259,6 +259,7 @@ export interface AppSettings {
   defaultCountdown: 0 | 3 | 5;
   showTranscriptionPreview: boolean;
   showAudioWaveform: boolean;
+  automaticScreenshots: boolean;
 
   // Capture
   pauseThreshold: number; // 500-3000ms
@@ -350,6 +351,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultCountdown: 0,
   showTranscriptionPreview: true,
   showAudioWaveform: true,
+  automaticScreenshots: false,
 
   // Capture
   pauseThreshold: 1500,
