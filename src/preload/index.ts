@@ -264,6 +264,9 @@ const markuprxApi = {
   // Capture Overlay API (used only by protected overlay renderer windows)
   // ==========================================================================
   captureOverlay: {
+    openStill: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.STILL_OPEN),
+    finishStill: (png: Uint8Array | null): Promise<{ error?: string }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.STILL_FINISH, png),
     getState: (): Promise<CaptureOverlayState | null> => {
       return ipcRenderer.invoke(IPC_CHANNELS.CAPTURE_OVERLAY_GET_STATE);
     },

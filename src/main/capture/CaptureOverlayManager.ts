@@ -414,6 +414,45 @@ export class CaptureOverlayManager {
     this.subscribeToDisplayChanges();
   }
 
+  get hasStill(): boolean {
+    const state = this.annotation?.state;
+    return state?.kind === 'annotation' && !!state.still;
+  }
+
+  get canOpenStill(): boolean {
+    return !this.pendingSelection && !this.annotation;
+  }
+
+  // A frozen image needs no recording session, input monitor or streaming compositor.
+  async openStill(target: CaptureTarget, image: string, capturedAt: number): Promise<void> {
+    if (!this.canOpenStill) throw new Error('Finish the current capture first.');
+    const overlayId = 'still-' + capturedAt;
+    const state: CaptureOverlayState = {
+      kind: 'annotation', mode: 'draw', sessionId: overlayId, overlayId, target,
+      still: { image, capturedAt },
+    };
+    const window = this.createProtectedWindow('annotation');
+    const overlay = { window, state };
+    this.annotation = overlay;
+    this.overlays.set(window.webContents.id, overlay);
+    window.on('closed', () => {
+      if (this.annotation === overlay) this.endAnnotation();
+    });
+    try {
+      window.setBounds(annotationBounds(target));
+      window.setFocusable(true);
+      window.setIgnoreMouseEvents(false);
+      await this.dependencies.loadRenderer(window, 'annotation', overlayId);
+      if (!window.isDestroyed()) {
+        window.showInactive();
+        window.focus();
+      }
+    } catch (error) {
+      if (this.annotation === overlay) this.endAnnotation();
+      throw error;
+    }
+  }
+
   async selectTarget(): Promise<CaptureTarget | null> {
     if (this.pendingSelection) return this.pendingSelection.promise;
 
@@ -712,6 +751,7 @@ export class CaptureOverlayManager {
     if (!overlay || overlay !== this.annotation || overlay.state.kind !== 'annotation') {
       return { success: false, error: 'Unknown annotation overlay.' };
     }
+    if (overlay.state.still) return { success: false, error: 'Still drawings are local.' };
     if (event.sessionId !== overlay.state.sessionId) {
       return { success: false, error: 'Annotation session does not match the active recording.' };
     }

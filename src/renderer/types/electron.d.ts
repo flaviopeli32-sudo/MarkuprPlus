@@ -107,6 +107,8 @@ interface CaptureAPI {
 }
 
 interface CaptureOverlayAPI {
+  openStill: () => Promise<void>;
+  finishStill: (png: Uint8Array | null) => Promise<{ error?: string }>;
   getState: () => Promise<CaptureOverlayState | null>;
   confirmTarget: (target: CaptureTarget) => Promise<{ success: boolean; error?: string }>;
   cancel: () => Promise<{ success: boolean }>;

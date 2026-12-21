@@ -426,6 +426,8 @@ export const IPC_CHANNELS = {
   CAPTURE_ANNOTATION_SET_MODE: 'markuprx:capture:annotation-set-mode',
   CAPTURE_STAGE_MARKED_ISSUE_CANDIDATE: 'markuprx:capture:stage-marked-issue-candidate',
   CAPTURE_OVERLAY_GET_STATE: 'markuprx:capture-overlay:get-state',
+  STILL_OPEN: 'markuprx:still:open',
+  STILL_FINISH: 'markuprx:still:finish',
   CAPTURE_OVERLAY_CONFIRM: 'markuprx:capture-overlay:confirm',
   CAPTURE_OVERLAY_CANCEL: 'markuprx:capture-overlay:cancel',
   CAPTURE_OVERLAY_SET_SELECTION_MODE: 'markuprx:capture-overlay:set-selection-mode',
@@ -1204,6 +1206,7 @@ export interface CaptureSelectionOverlayState {
 }
 
 export interface CaptureAnnotationOverlayState {
+  still?: { image: string; capturedAt: number };
   kind: 'annotation';
   overlayId: string;
   sessionId: string;

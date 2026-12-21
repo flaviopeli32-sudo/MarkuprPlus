@@ -23,6 +23,9 @@
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
+  screen,
+  shell,
   ipcMain,
   Notification,
 } from 'electron';
@@ -86,6 +89,7 @@ import {
   getFinalizedScreenRecordings,
   getMarkedIssueArtifactStore,
 } from './ipc';
+import { chooseScreen, saveStill } from './capture/StillScreenshot';
 import { probeCaptureContext } from './capture/CaptureContextProbe';
 import { captureOverlayManager } from './capture/CaptureOverlayManager';
 import {
@@ -774,7 +778,74 @@ async function handlePauseResume(): Promise<void> {
   pauseSession();
 }
 
+let openingStill = false;
+let savingStill = false;
+
+async function openStill(): Promise<void> {
+  if (openingStill || savingStill || !captureOverlayManager.canOpenStill
+    || !['idle', 'complete'].includes(sessionController.getState())) return;
+  openingStill = true;
+  try {
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    if (popover?.isVisible()) {
+      popover.hide();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    const { bounds, scaleFactor } = display;
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: {
+        width: Math.round(bounds.width * scaleFactor),
+        height: Math.round(bounds.height * scaleFactor),
+      },
+    });
+    const displayId = String(display.id);
+    const source = chooseScreen(sources, displayId, screen.getAllDisplays().length === 1);
+    if (!source || source.thumbnail.isEmpty()) throw new Error('Cannot capture the selected display.');
+    await captureOverlayManager.openStill({
+      kind: 'screen', displayId, displayBounds: bounds, scaleFactor,
+      sourceId: source.id, sourceName: source.name,
+    }, source.thumbnail.toDataURL(), Date.now());
+  } catch (error) {
+    popover?.show();
+    showErrorNotification('Screenshot failed', String(error));
+  } finally {
+    openingStill = false;
+  }
+}
+
+function registerStillHandlers(): void {
+  ipcMain.handle(IPC_CHANNELS.STILL_OPEN, async (event) => {
+    if (event.sender === mainWindow?.webContents) await openStill();
+  });
+  ipcMain.handle(IPC_CHANNELS.STILL_FINISH, async (event, png: Uint8Array | null) => {
+    const state = captureOverlayManager.getOverlayState(event.sender.id);
+    if (state?.kind !== 'annotation' || !state.still || savingStill) {
+      return { error: 'No active screenshot.' };
+    }
+    savingStill = true;
+    try {
+      if (png !== null) {
+        const path = await saveStill(settingsManager?.get('outputDirectory') || fileManager.getOutputDirectory(),
+          new Date(state.still.capturedAt), png);
+        if (Notification.isSupported()) {
+          const note = new Notification({ title: 'Screenshot saved', body: path, silent: true });
+          note.on('click', () => shell.showItemInFolder(path));
+          note.show();
+        }
+      }
+      if (captureOverlayManager.getOverlayState(event.sender.id) === state) captureOverlayManager.endAnnotation();
+      return {};
+    } catch (error) {
+      return { error: String(error) };
+    } finally {
+      savingStill = false;
+    }
+  });
+}
+
 async function handleManualScreenshot(): Promise<void> {
+  if (sessionController.getState() !== 'recording') return openStill();
   const session = sessionController.getSession();
   const captureContext = await probeCaptureContext({
     trigger: 'manual',
@@ -987,6 +1058,9 @@ async function startSession(sourceId?: CaptureTarget | string, sourceName?: stri
   error?: string;
 }> {
   try {
+    if (openingStill || captureOverlayManager.hasStill) {
+      return { success: false, error: 'Save or cancel the screenshot first.' };
+    }
     const [hasMicrophonePermission, hasScreenPermission] = await Promise.all([
       checkPermission('microphone'),
       checkPermission('screen'),
@@ -1964,6 +2038,7 @@ app.whenReady().then(async () => {
     console.log('[Main] Fallback: Regular window created (no tray)');
   }
 
+  registerStillHandlers();
   captureOverlayManager.configure({
     getHostWindow: () => mainWindow,
     onAnnotationEvent: handleAnnotationEvent,

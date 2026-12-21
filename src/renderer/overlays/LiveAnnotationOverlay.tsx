@@ -42,6 +42,9 @@ function nextStrokeId(): string {
 }
 
 export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayProps): React.ReactElement {
+  const still = overlayState.still;
+  const background = useRef<HTMLImageElement>(null);
+  const [saving, setSaving] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<AnnotationScene>(createAnnotationScene());
   const modelRef = useRef<AnnotationOverlayModel>(createAnnotationOverlayModel(overlayState.sessionId));
@@ -150,8 +153,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       sceneRef.current = reduceAnnotationEvent(sceneRef.current, event);
     }
     renderScene();
-    queueEvents(result.events, action.type !== 'pointer-move');
-  }, [queueEvents, renderScene]);
+    if (!still) queueEvents(result.events, action.type !== 'pointer-move');
+  }, [queueEvents, renderScene, still]);
 
   const pointFromEvent = (event: React.PointerEvent) => normalizeOverlayPoint(
     event.clientX,
@@ -176,17 +179,27 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       await sendChainRef.current;
       const text = draft.replace(/\s+/g, ' ').trim();
       const save = action === 'save' && anchor && text;
-      const result = await window.markuprx.captureOverlay.sendAnnotation({
-        type: 'text-edit', sessionId: overlayState.sessionId,
-        action: action === 'begin' ? 'begin' : save ? 'save' : 'cancel',
-        ...(save && anchor ? { stroke: {
-          id: nextStrokeId(), tool: 'text' as const, color: modelRef.current.color,
-          width: 0.023, points: [anchor], text,
-        } } : {}),
-      });
-      if (!result.success) {
-        setError(result.error || 'Cannot edit text');
-        return false;
+      const stroke = save && anchor ? {
+        id: nextStrokeId(), tool: 'text' as const, color: modelRef.current.color,
+        width: 0.023, points: [anchor], text,
+      } : undefined;
+      if (still) {
+        if (stroke) {
+          const sessionId = overlayState.sessionId;
+          const started = reduceAnnotationEvent(sceneRef.current, { type: 'stroke-start', sessionId, stroke });
+          sceneRef.current = reduceAnnotationEvent(started, { type: 'stroke-end', sessionId, strokeId: stroke.id });
+          renderScene();
+        }
+      } else {
+        const result = await window.markuprx.captureOverlay.sendAnnotation({
+          type: 'text-edit', sessionId: overlayState.sessionId,
+          action: action === 'begin' ? 'begin' : save ? 'save' : 'cancel',
+          stroke,
+        });
+        if (!result.success) {
+          setError(result.error || 'Cannot edit text');
+          return false;
+        }
       }
       setEditing(action === 'begin');
       setAnchor(null);
@@ -199,7 +212,37 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
     } finally {
       busy.current = false;
     }
-  }, [anchor, draft, overlayState.sessionId]);
+  }, [anchor, draft, overlayState.sessionId, renderScene, still]);
+
+  const finishStill = useCallback(async (save: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      let png: Uint8Array | null = null;
+      if (save) {
+        if (editing && !await editText('save')) return;
+        const image = background.current;
+        if (!image) throw new Error('Screenshot unavailable');
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Cannot create PNG');
+        context.drawImage(image, 0, 0);
+        drawAnnotationScene(context, { ...sceneRef.current, cursor: null }, canvas);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Cannot create PNG');
+        png = new Uint8Array(await blob.arrayBuffer());
+      }
+      const result = await window.markuprx.captureOverlay.finishStill(png);
+      if (result.error) setError(result.error);
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setSaving(false);
+    }
+  }, [editing, editText, saving]);
 
   const leaveDrawMode = useCallback(async () => {
     if (editing && !await editText('save')) return;
@@ -216,7 +259,10 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         }
         return;
       }
-      if (event.key === 'Escape' && modelRef.current.mode === 'draw') leaveDrawMode();
+      if (event.key === 'Escape' && modelRef.current.mode === 'draw') {
+        if (still) void finishStill(false);
+        else void leaveDrawMode();
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         dispatch({ type: 'undo' });
@@ -224,7 +270,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatch, leaveDrawMode, editing, editText]);
+  }, [dispatch, leaveDrawMode, editing, editText, finishStill, still]);
 
   return (
     <main
@@ -262,12 +308,16 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         inset: 0,
         overflow: 'hidden',
         background: 'transparent',
-        cursor: editing ? 'text' : model.mode === 'draw' ? 'none' : 'default',
+        cursor: editing ? 'text' : still ? 'crosshair' : model.mode === 'draw' ? 'none' : 'default',
         userSelect: 'none',
         touchAction: 'none',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
       }}
     >
+      {still && (
+        <img ref={background} src={still.image} alt="" draggable={false}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+      )}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
@@ -315,7 +365,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           whiteSpace: 'nowrap',
         }}
       >
-        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : direction)}
+        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel' : direction)}
       </p>
 
       {model.mode === 'draw' && (
@@ -388,7 +438,14 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           <button type="button" onClick={async () => {
             if (!editing || await editText('cancel')) dispatch({ type: 'clear' });
           }} style={secondaryButtonStyle}>Clear</button>
-          <button type="button" onClick={leaveDrawMode} style={doneButtonStyle}>Done · Esc</button>
+          {still ? (
+            <>
+              <button type="button" disabled={saving} onClick={() => void finishStill(false)} style={secondaryButtonStyle}>Cancel</button>
+              <button type="button" disabled={saving} onClick={() => void finishStill(true)} style={doneButtonStyle}>
+                {saving ? 'Saving…' : 'Save PNG'}
+              </button>
+            </>
+          ) : <button type="button" onClick={leaveDrawMode} style={doneButtonStyle}>Done · Esc</button>}
         </section>
       )}
     </main>

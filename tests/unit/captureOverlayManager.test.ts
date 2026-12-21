@@ -977,3 +977,20 @@ it('keeps pasted text with the drawing until Done and ignores Ctrl releases whil
     tools: ['circle', 'text'], annotationText: 'Più spazio', snapshotRevision: 1,
   });
 });
+
+it('opens a frozen screenshot without a live session, polling or modifier listener', async () => {
+  const { manager, windows, inputMonitor, intervals } = createHarness();
+  const target = { kind: 'screen' as const, sourceId: 'screen:2', sourceName: 'Right',
+    displayId: '22', displayBounds: { x: 1920, y: -200, width: 1200, height: 1900 }, scaleFactor: 1.25 };
+  await manager.openStill(target, 'data:image/png;base64,test', 123);
+  expect(manager.hasStill).toBe(true);
+  expect(manager.canOpenStill).toBe(false);
+  expect(windows[0].setBounds).toHaveBeenCalledWith(target.displayBounds);
+  expect(windows[0].focus).toHaveBeenCalled();
+  expect(inputMonitor.start).not.toHaveBeenCalled();
+  expect(intervals.size).toBe(0);
+  expect(manager.getOverlayState(windows[0].webContents.id)).toMatchObject({ mode: 'draw', still: { capturedAt: 123 } });
+  await expect(manager.openStill(target, '', 124)).rejects.toThrow();
+  manager.endAnnotation();
+  expect(manager.canOpenStill).toBe(true);
+});

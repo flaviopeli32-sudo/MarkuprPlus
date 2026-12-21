@@ -455,10 +455,11 @@ const App: React.FC = () => {
           <button
             className="ff-shell__secondary-btn"
             type="button"
-            onClick={recording.manualCapture}
-            disabled={ui.manualCaptureDisabled}
+            onClick={recording.state === 'idle' || recording.state === 'complete'
+              ? () => void window.markuprx.captureOverlay.openStill() : recording.manualCapture}
+            disabled={recording.state !== 'idle' && recording.state !== 'complete' && ui.manualCaptureDisabled}
           >
-            Capture Screenshot (<ManualScreenshotHint inline />)
+            {recording.state === 'recording' ? 'Capture Screenshot' : 'Screenshot only'} (<ManualScreenshotHint inline />)
           </button>
         </section>
 
