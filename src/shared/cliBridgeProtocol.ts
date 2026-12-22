@@ -160,7 +160,7 @@ const markedIssueSchema = z.object({
   completedAt: finiteNumber,
   annotationText: boundedString(1024 * 1024).optional(),
   strokeIds: z.array(boundedString()).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
-  tools: z.array(z.enum(['freehand', 'circle', 'highlight', 'text'])).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
+  tools: z.array(z.enum(['freehand', 'circle', 'highlight', 'text', 'area'])).max(CLI_BRIDGE_MAX_SESSION_ITEMS),
   colors: z.array(z.enum(['#ff3b30', '#ffcc00', '#34c759', '#0a84ff']))
     .max(CLI_BRIDGE_MAX_SESSION_ITEMS),
   fallbackVideoTimestamp: finiteNumber,

@@ -193,7 +193,9 @@ export function assignMarkedIssueComments(
     const selected = indexedSegments.filter((segment) =>
       !assignedIds.has(segment.id)
       && segment.midpointAt >= windowStart
-      && segment.midpointAt <= markedIssue.completedAt);
+      && (segment.midpointAt <= markedIssue.completedAt
+        || (markedIssue.tools.includes('area') && segment.startAt <= markedIssue.completedAt
+          && segment.endAt >= markedIssue.completedAt)));
 
     if (selected.length === 0) {
       const preceding = indexedSegments
@@ -304,7 +306,7 @@ export function renderMarkedIssuesMarkdown(
     markdown += `### ${displayId}\n\n`;
     markdown += `- **Timestamp:** ${formatTimestamp(issue.fallbackVideoTimestamp)}\n`;
     markdown += `- **Tools:** ${issue.tools.map(escapeMarkdown).join(', ') || 'Unknown'}\n`;
-    markdown += `- **Colors:** ${issue.colors.map(escapeMarkdown).join(', ') || 'Unknown'}\n`;
+    if (issue.colors.length) markdown += `- **Colors:** ${issue.colors.map(escapeMarkdown).join(', ') || 'Unknown'}\n`;
     const context = issueContext(issue);
     if (context) markdown += `- **Context:** ${context}\n`;
     markdown += '\n#### User Comment\n\n';

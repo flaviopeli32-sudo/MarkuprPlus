@@ -5,7 +5,7 @@
  * streams chunks to the main process for durable file writing.
  */
 
-import type { AnnotationEvent, CaptureTarget } from '../../shared/types';
+import type { AnnotationEvent, CaptureBounds, CaptureTarget } from '../../shared/types';
 import { PUBLIC_BRAND_NAME } from '../../shared/publicBrand';
 import RecordingCompositor from './RecordingCompositor';
 
@@ -26,7 +26,7 @@ type StartOptions = TargetStartOptions | LegacyStartOptions;
 export interface RecordingCompositorLike {
   start(sourceStream: MediaStream, target: CaptureTarget): Promise<MediaStream>;
   applyAnnotationEvent(event: AnnotationEvent): void;
-  capturePng(): Promise<Uint8Array>;
+  capturePng(area?: CaptureBounds): Promise<Uint8Array>;
   stop(): void;
 }
 
@@ -645,7 +645,7 @@ export class ScreenRecordingRenderer {
     if (!compositor || !sessionId || this.snapshotRevisions.has(event.revision)) return;
     this.snapshotRevisions.add(event.revision);
 
-    const snapshotWrite = compositor.capturePng()
+    const snapshotWrite = compositor.capturePng(event.area)
       .then((bytes) => window.markuprx.capture.stageMarkedIssueCandidate({
         sessionId,
         revision: event.revision,

@@ -50,8 +50,7 @@ function createHarness(options: {
     }),
   } as unknown as HTMLCanvasElement;
   const metadataInitiallyReady = options.metadataInitiallyReady !== false;
-  let video: HTMLVideoElement;
-  video = {
+  const video = {
     videoWidth: metadataInitiallyReady ? 200 : 0,
     videoHeight: metadataInitiallyReady ? 200 : 0,
     readyState: metadataInitiallyReady ? 1 : 0,
@@ -300,4 +299,15 @@ describe('RecordingCompositor', () => {
     await expect(compositor.start(source.stream, regionTarget)).rejects.toThrow('Canvas 2D');
     expect(source.track.stop).toHaveBeenCalledOnce();
   });
+});
+
+it('crops the selected subregion directly from video before drawing cursor or tools', async () => {
+  const { compositor, operations, video } = createHarness();
+  await compositor.start(streamFixture().stream, regionTarget);
+  operations.length = 0;
+  const png = await compositor.capturePng({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+  expect(png[0]).toBe(137);
+  expect(operations.find(op => op[0] === 'drawImage')).toEqual(['drawImage', video, 35, 60, 30, 40, 0, 0, 30, 40]);
+  expect(operations.some(op => op[0] === 'arc')).toBe(false);
+  compositor.stop();
 });

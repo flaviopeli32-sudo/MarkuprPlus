@@ -1155,6 +1155,9 @@ export interface NormalizedPoint {
 }
 
 export type AnnotationSubmission = AnnotationEvent | (AnnotationEventBase & {
+  type: 'capture-area';
+  area: CaptureBounds;
+}) | (AnnotationEventBase & {
   type: 'text-edit';
   action: 'begin' | 'cancel' | 'save';
   stroke?: AnnotationStroke;
@@ -1184,6 +1187,7 @@ export type AnnotationEvent =
   | (AnnotationEventBase & { type: 'bounds'; bounds: CaptureBounds })
   | (AnnotationEventBase & {
     type: 'snapshot-request';
+    area?: CaptureBounds;
     revision: number;
     requestedAt: number;
   });
@@ -1196,7 +1200,7 @@ export interface MarkedIssuePayload {
   markedAt: number;
   completedAt: number;
   strokeIds: string[];
-  tools: AnnotationTool[];
+  tools: (AnnotationTool | 'area')[];
   annotationText?: string;
   colors: AnnotationColor[];
   screenshotPath?: string;

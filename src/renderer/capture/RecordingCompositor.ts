@@ -125,12 +125,26 @@ export class RecordingCompositor {
     this.scene = reduceAnnotationEvent(this.scene, event);
   }
 
-  async capturePng(): Promise<Uint8Array> {
+  async capturePng(area?: CaptureBounds): Promise<Uint8Array> {
     const canvas = this.canvas;
     if (!this.running || !canvas) {
       throw new Error('Recording compositor is not active.');
     }
 
+    if (area) {
+      // Read directly from the video, never from the overlay or the full-screen PNG.
+      const { video, target } = this;
+      if (!video || !target || !video.videoWidth || !video.videoHeight) throw new Error('Video non disponibile.');
+      const source = regionToSourceCrop(target, { width: video.videoWidth, height: video.videoHeight });
+      const output = this.dependencies.createCanvas();
+      output.width = Math.max(1, Math.round(area.width * source.width));
+      output.height = Math.max(1, Math.round(area.height * source.height));
+      const context = output.getContext('2d');
+      if (!context) throw new Error('Canvas non disponibile.');
+      context.drawImage(video, source.x + area.x * source.width, source.y + area.y * source.height,
+        area.width * source.width, area.height * source.height, 0, 0, output.width, output.height);
+      return this.encodePng(output);
+    }
     const requestedScene = cloneScene(this.scene);
     await this.afterNextRenderedFrame();
     if (!this.running || this.canvas !== canvas) {
@@ -143,6 +157,10 @@ export class RecordingCompositor {
       throw new Error('Recording compositor could not render the marked screenshot.');
     }
 
+    return this.encodePng(canvas);
+  }
+
+  private async encodePng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
     const blob = await new Promise<Blob>((resolve, reject) => {
       try {
         canvas.toBlob((encoded) => {

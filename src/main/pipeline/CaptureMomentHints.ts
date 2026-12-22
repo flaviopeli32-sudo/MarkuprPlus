@@ -66,7 +66,7 @@ export function captureContextsToKeyMoments(
 ): KeyMoment[] {
   if (!Number.isFinite(videoStartTime)) return [];
   return markedIssues
-    .filter((issue) => !issue.screenshotPath && Number.isFinite(issue.fallbackVideoTimestamp))
+    .filter((issue) => !issue.screenshotPath && !issue.tools?.includes('area') && Number.isFinite(issue.fallbackVideoTimestamp))
     .map((issue): KeyMoment => ({
       timestamp: Math.max(0, issue.fallbackVideoTimestamp),
       reason: `Marked issue MX-${String(issue.ordinal).padStart(3, '0')}`,

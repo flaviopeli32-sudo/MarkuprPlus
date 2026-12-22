@@ -1010,3 +1010,24 @@ it('opens a frozen screenshot without a live session, polling or modifier listen
   manager.endAnnotation();
   expect(manager.canOpenStill).toBe(true);
 });
+
+it('commits each selected area at mouse release with its own cropped snapshot', async () => {
+  const { manager, windows, host, inputMonitor, committedIssues } = createHarness();
+  const sessionId = 'session-1';
+  await manager.beginAnnotation(sessionId, windowTarget, 500);
+  inputMonitor.emit(inputSample(1));
+  inputMonitor.emit(inputSample(2, { modifierDown: true }));
+  const id = windows[0].webContents.id;
+  const area = { x: 0.1, y: 0.3, width: 0.5, height: 0.4 };
+  const submit = (rect: typeof area) => manager.submitAnnotationEvent(id, { type: 'capture-area', sessionId, area: rect });
+  expect(submit({ ...area, width: 1 }).success).toBe(false);
+  expect(submit({ ...area, height: 0 }).success).toBe(false);
+  expect(submit(area).success).toBe(true);
+  expect(submit(area).success).toBe(true);
+  inputMonitor.emit(inputSample(3, { modifierDown: false }));
+  expect(committedIssues.map((issue) => issue.tools)).toEqual([['area'], ['area']]);
+  const snapshots = host.webContents.send.mock.calls.filter(([, e]) => e.type === 'snapshot-request');
+  expect(snapshots.map(([,e]) => e.revision)).toEqual([1, 2]);
+  expect(snapshots[0][1].area).toEqual(area);
+  expect(windows[0].setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true });
+});

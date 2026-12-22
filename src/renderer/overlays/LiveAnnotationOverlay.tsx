@@ -57,6 +57,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const areaDrag = useRef<{ start: NormalizedPoint; pointerId: number } | null>(null);
+  const [selection, setSelection] = useState<React.CSSProperties | null>(null);
   const toolbar = useRef<HTMLElement>(null);
   const textInput = useRef<HTMLInputElement>(null);
   const direction = annotationDirection(
@@ -167,6 +169,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
 
   useEffect(() => {
     if (model.mode !== 'draw') {
+      areaDrag.current = null;
+      setSelection(null);
       setEditing(false);
       setAnchor(null);
       setDraft('');
@@ -289,10 +293,28 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           textInput.current?.focus();
           return;
         }
+        if (!still && event.ctrlKey && event.shiftKey && !modelRef.current.activeStrokeId) {
+          event.preventDefault();
+          setError('');
+          event.currentTarget.setPointerCapture(event.pointerId);
+          areaDrag.current = { start: point, pointerId: event.pointerId };
+          return;
+        }
         event.currentTarget.setPointerCapture(event.pointerId);
         dispatch({ type: 'pointer-down', strokeId: nextStrokeId(), point });
       }}
       onPointerMove={(event) => {
+        const drag = areaDrag.current;
+        if (drag && drag.pointerId === event.pointerId) {
+          const end = pointFromEvent(event);
+          if (end) setSelection({
+            left: Math.min(drag.start.x, end.x) * window.innerWidth,
+            top: Math.min(drag.start.y, end.y) * window.innerHeight,
+            width: Math.abs(drag.start.x - end.x) * window.innerWidth,
+            height: Math.abs(drag.start.y - end.y) * window.innerHeight,
+          });
+          return;
+        }
         if (model.mode !== 'draw' || !modelRef.current.activeStrokeId) return;
         const point = pointFromEvent(event);
         if (point) dispatch({ type: 'pointer-move', point });
@@ -300,12 +322,30 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       onPointerUp={(event) => {
         if (model.mode !== 'draw') return;
         const point = pointFromEvent(event);
+        const drag = areaDrag.current;
+        if (drag && drag.pointerId === event.pointerId) {
+          areaDrag.current = null;
+          setSelection(null);
+          if (!point) return;
+          const area = { x: Math.min(point.x, drag.start.x), y: Math.min(point.y, drag.start.y),
+            width: Math.abs(point.x - drag.start.x), height: Math.abs(point.y - drag.start.y) };
+          if (area.width * window.innerWidth < 4 || area.height * window.innerHeight < 4) return;
+          void window.markuprx.captureOverlay.sendAnnotation({
+            type: 'capture-area', sessionId: overlayState.sessionId, area,
+          }).then((result) => setError(result.success ? 'Area selezionata' : result.error || 'Errore cattura'))
+            .catch(() => setError('Errore cattura'));
+          return;
+        }
         if (point) dispatch({ type: 'pointer-up', point });
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
       }}
-      onPointerCancel={() => dispatch({ type: 'pointer-cancel' })}
+      onPointerCancel={() => {
+        areaDrag.current = null;
+        setSelection(null);
+        dispatch({ type: 'pointer-cancel' });
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -327,6 +367,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       />
 
+      {selection && <div aria-hidden="true" style={{ position: 'fixed', pointerEvents: 'none',
+        outline: '2px solid #53aeff', background: '#53aeff22', ...selection }} />}
       {editing && anchor && (
         <input
           data-annotation-control
@@ -367,10 +409,13 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           fontWeight: 650,
           lineHeight: 1.35,
           pointerEvents: 'none',
-          whiteSpace: 'nowrap',
+          maxWidth: '95vw',
+          textAlign: 'center',
         }}
       >
-        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel' : direction)}
+        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel'
+          : overlayState.modifierKey === 'Control' && overlayState.modifierInputAvailable !== false
+            ? 'Ctrl disegna · Ctrl+Maiusc area · Ctrl+Spazio zoom' : direction)}
       </p>
 
       {model.mode === 'draw' && (

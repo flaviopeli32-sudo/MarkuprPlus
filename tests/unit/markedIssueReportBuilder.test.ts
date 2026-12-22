@@ -355,3 +355,16 @@ it('keeps typed labels in Markdown with or without narration', () => {
     expect(report).toContain(hasAudio ? 'Più &lt;spazio&gt; Qui' : 'Più &lt;spazio&gt;');
   }
 });
+
+it('links a cropped screenshot to the sentence still in progress at release', () => {
+  const at = VIDEO_START + 35000;
+  const crop = issue(1, at, at, 'screenshots/marked-issue-001.png');
+  crop.tools = ['area'];
+  crop.colors = [];
+  const marked = assignMarkedIssueComments([crop], [segment('Sposta questo pulsante', 34, 39)],
+    { videoStartTime: VIDEO_START, hasAudio: true });
+  const doc = insertMarkedIssuesSection('# Report', marked);
+  expect(doc).toContain('00:35');
+  expect(doc).toContain('Sposta questo pulsante');
+  expect(doc).toContain('screenshots/marked-issue-001.png');
+});

@@ -137,7 +137,7 @@ function validAccumulatorSnapshot(value: unknown): value is MarkedIssueAccumulat
       || issue.strokeIds.length > MAX_STROKES_PER_MARKED_ISSUE
       || issue.strokeIds.some((id) => !validStrokeId(id, seenStrokeIds))
       || !Array.isArray(issue.tools)
-      || issue.tools.some((tool) => tool !== 'freehand' && tool !== 'circle' && tool !== 'highlight' && tool !== 'text')
+      || issue.tools.some((tool) => tool !== 'area' && tool !== 'freehand' && tool !== 'circle' && tool !== 'highlight' && tool !== 'text')
       || !Array.isArray(issue.colors)
       || issue.colors.some((color) => color !== '#ff3b30' && color !== '#ffcc00'
         && color !== '#34c759' && color !== '#0a84ff')
@@ -267,6 +267,21 @@ export class MarkedIssueAccumulator {
     this.active.dirty = false;
 
     return { sessionId: this.sessionId, revision, requestedAt };
+  }
+
+  commitArea(at: number, videoStartTime: number): MarkedIssuePayload | null {
+    if (this.active || !validTimestamp(at) || !validTimestamp(videoStartTime)
+      || this.issues.length >= MAX_MARKED_ISSUES_PER_SESSION) return null;
+    const ordinal = this.nextOrdinal++;
+    const issue: MarkedIssuePayload = {
+      id: 'marked-issue-' + String(ordinal).padStart(3, '0'), ordinal,
+      startedAt: at, markedAt: at, completedAt: at,
+      strokeIds: ['area-' + ordinal], tools: ['area'], colors: [],
+      fallbackVideoTimestamp: Math.max(0, (at - videoStartTime) / 1000),
+      transcriptionStatus: 'pending', snapshotRevision: this.nextRevision++, transcriptSegmentIds: [],
+    };
+    this.issues.push(issue);
+    return cloneIssue(issue);
   }
 
   commit(completedAt: number): MarkedIssuePayload | null {

@@ -105,8 +105,13 @@ Add-Type -TypeDefinition $signature
 $sequence = 0
 $previousModifier = $null
 $previousPrimary = $null
+$zooming = $false
 while ($true) {
-  $modifierDown = (([MarkuprXAnnotationInputProbe]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0)
+  $controlDown = (([MarkuprXAnnotationInputProbe]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0)
+  # Tap Space with Ctrl held to pass the wheel through until Ctrl is released.
+  if (-not $controlDown) { $zooming = $false }
+  elseif (([MarkuprXAnnotationInputProbe]::GetAsyncKeyState(0x20) -band 0x8000) -ne 0) { $zooming = $true }
+  $modifierDown = $controlDown -and (-not $zooming)
   $primaryDown = (([MarkuprXAnnotationInputProbe]::GetAsyncKeyState(0x01) -band 0x8000) -ne 0)
   if ($null -eq $previousModifier -or $modifierDown -ne $previousModifier -or $primaryDown -ne $previousPrimary) {
     $point = New-Object MarkuprXAnnotationInputProbe+POINT

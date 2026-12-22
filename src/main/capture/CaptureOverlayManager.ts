@@ -18,6 +18,7 @@ import {
   type NormalizedPoint,
 } from '../../shared/types';
 import {
+  isFiniteBounds,
   matchCaptureDisplays,
   validateAnnotationEvent,
   validateCaptureTarget,
@@ -754,6 +755,27 @@ export class CaptureOverlayManager {
     if (overlay.state.still) return { success: false, error: 'Still drawings are local.' };
     if (event.sessionId !== overlay.state.sessionId) {
       return { success: false, error: 'Annotation session does not match the active recording.' };
+    }
+    if (event.type === 'capture-area') {
+      const area = event.area;
+      if (!area || !isFiniteBounds(area) || area.x < 0 || area.y < 0
+        || area.x + area.width > 1 || area.y + area.height > 1 || this.editingText
+        || this.dependencies.isAnnotationEnabled?.() === false || !this.issueAccumulator) {
+        return { success: false, error: 'Selezione non disponibile.' };
+      }
+      const at = this.now();
+      if (this.issueAccumulator.snapshot().active) {
+        const resume = this.annotationMode === 'draw';
+        this.finalizePendingIssue(at);
+        if (resume) this.applyAnnotationMode('draw');
+      }
+      const issue = this.issueAccumulator.commitArea(at, this.annotationVideoStartTime);
+      if (!issue) return { success: false, error: 'Limite di catture raggiunto.' };
+      this.dependencies.onMarkedIssueCommitted?.(issue);
+      this.sendAnnotationToHost({ type: 'snapshot-request', sessionId: event.sessionId,
+        revision: issue.snapshotRevision, requestedAt: at, area }, false);
+      this.emitAccumulatorSnapshot();
+      return { success: true };
     }
     if (event.type === 'text-edit') {
       if (this.annotationMode !== 'draw' || this.dependencies.isAnnotationEnabled?.() === false) {
