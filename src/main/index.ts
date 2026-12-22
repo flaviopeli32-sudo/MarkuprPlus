@@ -2041,7 +2041,8 @@ app.whenReady().then(async () => {
 
   registerStillHandlers();
   registerBundleHandlers(() => mainWindow, () => fileManager.getOutputDirectory(),
-    () => settingsManager?.get('outputDirectory') || fileManager.getOutputDirectory());
+    () => settingsManager?.get('outputDirectory') || fileManager.getOutputDirectory(),
+    () => settingsManager?.getAll());
   captureOverlayManager.configure({
     getHostWindow: () => mainWindow,
     onAnnotationEvent: handleAnnotationEvent,

@@ -57,6 +57,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const toolbar = useRef<HTMLElement>(null);
   const textInput = useRef<HTMLInputElement>(null);
   const direction = annotationDirection(
     overlayState.modifierKey ?? 'Command',
@@ -81,6 +82,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
     if (!context) return;
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.clearRect(0, 0, width, height);
+    canvas.parentElement?.style.setProperty('--drawing-cursor', sceneRef.current.cursor ? 'none' : 'crosshair');
     drawAnnotationScene(context, sceneRef.current, { width, height });
   }, []);
 
@@ -309,7 +311,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         inset: 0,
         overflow: 'hidden',
         background: 'transparent',
-        cursor: editing ? 'text' : still ? 'crosshair' : model.mode === 'draw' ? 'none' : 'default',
+        cursor: editing ? 'text' : still ? 'crosshair' : model.mode === 'draw' ? 'var(--drawing-cursor, crosshair)' : 'default',
         userSelect: 'none',
         touchAction: 'none',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -338,7 +340,9 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           style={{
             position: 'fixed', boxSizing: 'border-box', width: 'min(360px, 96vw)',
             left: `clamp(0px, ${anchor.x * 100}vw, max(0px, 100vw - 360px))`,
-            top: `clamp(66px, ${anchor.y * 100}vh, 100vh - 54px)`,
+            top: still
+              ? `clamp(${(toolbar.current?.getBoundingClientRect().bottom ?? 60) + 6}px, ${anchor.y * 100}vh, 100vh - 54px)`
+              : `clamp(106px, ${anchor.y * 100}vh, ${(toolbar.current?.getBoundingClientRect().top ?? window.innerHeight - 124) - 54}px)`,
             background: '#101722', color: '#fff', fontSize: 17, padding: 10,
             border: '2px solid ' + model.color, borderRadius: 6, userSelect: 'text',
           }}
@@ -372,11 +376,18 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       {model.mode === 'draw' && (
         <section
           data-annotation-control
+          ref={toolbar}
           aria-label="Annotation tools"
           style={{
             position: 'fixed',
             left: '50%',
-            top: 14,
+            // The recording HUD occupies the top center of the display.
+            ...(still ? { top: 14 } : { bottom: 64 }),
+            width: 'max-content',
+            maxWidth: 'calc(100vw - 16px)',
+            boxSizing: 'border-box',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
             transform: 'translateX(-50%)',
             display: 'flex',
             alignItems: 'center',

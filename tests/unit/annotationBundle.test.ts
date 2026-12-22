@@ -18,7 +18,7 @@ it('keeps notes ordered and reuses a single identical image without changing ori
       await writeFile(join(day.path, file), 'test');
     }
     const [source] = await listSources(root, root);
-    const options = { id: source.id, markdown: true, photos: true, audio: false, video: false, diagnostics: false, codex: false };
+    const options = { id: source.id, markdown: true, photos: true, audio: false, video: false, diagnostics: false, rewrite: false };
     const bundle = await exportBundle(source, options, root);
     expect(bundle.report).toMatch(/Prima.*0001-22-03-05.png.*Seconda.*0001-22-03-05.png/s);
     expect(await readdir(bundle.folder)).toHaveLength(2);

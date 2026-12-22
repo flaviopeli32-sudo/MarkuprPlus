@@ -102,6 +102,13 @@ describe('annotation scene reducer', () => {
     expect(scene.completedStrokes.at(-1)?.id).toBe('stroke-259');
   });
 
+  it('clears the marker immediately on return to desktop interaction, keeping notes', () => {
+    const scene = { ...createAnnotationScene(), cursor: { x: 0.3, y: 0.2 }, completedStrokes: [stroke] };
+    const next = reduceAnnotationEvent(scene, event({ type: 'mode', mode: 'interact' }));
+    expect(next.cursor).toBeNull();
+    expect(next.completedStrokes).toEqual([stroke]);
+  });
+
   it('coalesces marker updates to the latest normalized cursor point', () => {
     let scene = reduceAnnotationEvent(createAnnotationScene(), event({ type: 'cursor', point: { x: 0.2, y: 0.3 } }));
     scene = reduceAnnotationEvent(scene, event({ type: 'cursor', point: { x: 0.7, y: 0.8 } }));

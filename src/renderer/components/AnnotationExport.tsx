@@ -3,13 +3,14 @@ import type { BundleOptions, BundleSource } from '../../shared/types';
 
 const defaults = (source?: BundleSource): BundleOptions => ({
   id: source?.id || '', markdown: true, photos: !!source?.photos,
-  audio: false, video: false, diagnostics: false, codex: false,
+  audio: false, video: false, diagnostics: false, rewrite: false,
 });
 
 export function AnnotationExport({ close, preferred }: { close: () => void; preferred?: string | null }) {
   const panel = useRef<HTMLDialogElement>(null);
   const [sources, setSources] = useState<BundleSource[]>([]);
   const [options, setOptions] = useState(defaults());
+  const [provider, setProvider] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Caricamento…');
   const current = sources.find((s) => s.id === options.id);
@@ -20,6 +21,9 @@ export function AnnotationExport({ close, preferred }: { close: () => void; pref
     window.markuprx.bundles.list().then((items: BundleSource[]) => {
       if (!active) return;
       setSources(items);
+      window.markuprx.settings.getAll().then(({ analysisProvider }) => {
+        if (active) setProvider(analysisProvider === 'ollama' ? 'Ollama' : analysisProvider === 'codex-cli' ? 'Codex' : '');
+      }).catch(() => { /* Keep local export available. */ });
       setOptions(defaults(items.find((s) => s.title === preferred?.split(/[\\/]/).pop()) || items[0]));
       setStatus(items.length ? '' : 'Nessuna cattura salvata.');
     }).catch(() => setStatus('Impossibile leggere le sessioni.'));
@@ -30,7 +34,7 @@ export function AnnotationExport({ close, preferred }: { close: () => void; pref
     <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', cursor: 'pointer' }}>
       <input type="checkbox" checked={options[key]} disabled={busy} style={{ width: 16, height: 16 }}
         onChange={(e) => {
-          setOptions({ ...options, [key]: e.target.checked, ...(key === 'markdown' ? { codex: false } : {}) });
+          setOptions({ ...options, [key]: e.target.checked, ...(key === 'markdown' ? { rewrite: false } : {}) });
           setStatus('');
         }} />
       {title}
@@ -38,11 +42,11 @@ export function AnnotationExport({ close, preferred }: { close: () => void; pref
   );
   const submit = async () => {
     setBusy(true);
-    setStatus(options.codex ? 'Preparazione del report…' : 'Esportazione…');
+    setStatus(options.rewrite ? 'Preparazione del report…' : 'Esportazione…');
     try {
       const result = await window.markuprx.bundles.export(options);
       setStatus(result.message);
-      setOptions((prev) => ({ ...prev, codex: false }));
+      setOptions((prev) => ({ ...prev, rewrite: false }));
     } catch (error) {
       setStatus(String(error));
     } finally { setBusy(false); }
@@ -66,11 +70,13 @@ export function AnnotationExport({ close, preferred }: { close: () => void; pref
         {current.video && check('video', 'Video')}
         {current.diagnostics && check('diagnostics', 'Diagnostica')}
         {options.markdown && <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 6, marginTop: 8 }}>
-          {check('codex', 'Riscrivi una copia con Codex')}
+          {provider ? check('rewrite', 'Riscrivi una copia con ' + provider)
+            : <small>Per riscrivere il report scegli Ollama o Codex CLI in Settings → Advanced.</small>}
         </div>}
       </>)}
       <p role="status" style={{ fontSize: 12, margin: '10px 0 14px', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-        {status || (options.codex ? 'Solo report e immagini selezionate saranno inviati dopo la conferma.' : 'Salvataggio locale. Gli originali restano nella loro cartella.')}
+        {status || (options.rewrite ? (provider === 'Ollama' ? 'Ollama locale. Con un modello visivo, fino a 10 immagini da 5 MB ciascuna.'
+          : 'Solo report e immagini selezionate saranno inviati dopo la conferma.') : 'Salvataggio locale. Gli originali restano nella loro cartella.')}
       </p>
       <div style={{ display: 'flex', gap: 10 }}>
         <button type="button" className="ff-shell__secondary-btn" disabled={busy} onClick={close}>Chiudi</button>

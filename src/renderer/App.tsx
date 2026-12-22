@@ -485,7 +485,7 @@ const App: React.FC = () => {
         {recording.state === 'idle' && (
           <section className="ff-shell__byok-cta" data-ready="true">
             <p className="ff-shell__byok-title">Report locale</p>
-            <p className="ff-shell__byok-detail">Codex solo su richiesta in Esporta annotazioni.</p>
+            <p className="ff-shell__byok-detail">Riscrittura facoltativa in Esporta annotazioni.</p>
           </section>
         )}
 

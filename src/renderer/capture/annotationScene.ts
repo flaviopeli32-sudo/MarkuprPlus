@@ -94,7 +94,7 @@ export function reduceAnnotationEvent(
     case 'clear':
       return createAnnotationScene();
     case 'mode':
-      return event.mode === 'interact' ? { ...scene, activeStroke: null } : scene;
+      return event.mode === 'interact' ? { ...scene, activeStroke: null, cursor: null } : scene;
     case 'bounds':
       return scene;
     default:

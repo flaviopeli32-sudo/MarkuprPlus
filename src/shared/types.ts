@@ -820,7 +820,7 @@ export interface BundleOptions {
   audio: boolean;
   video: boolean;
   diagnostics: boolean;
-  codex: boolean;
+  rewrite: boolean;
 }
 
 export interface BundleAPI {

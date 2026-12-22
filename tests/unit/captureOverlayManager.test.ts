@@ -631,6 +631,22 @@ describe('CaptureOverlayManager annotation lifecycle', () => {
     );
   });
 
+  it('only broadcasts the cursor marker while drawing and stops on Ctrl release', async () => {
+    const { manager, host, inputMonitor, intervals } = createHarness();
+    await manager.beginAnnotation('session-1', windowTarget, 500);
+    const poll = Array.from(intervals.values())[0];
+    const markers = () => host.webContents.send.mock.calls.filter(([, e]) => e.type === 'cursor');
+    inputMonitor.emit(inputSample(1));
+    poll();
+    expect(markers()).toHaveLength(0);
+    inputMonitor.emit(inputSample(2, { modifierDown: true }));
+    poll();
+    expect(markers()).toHaveLength(1);
+    inputMonitor.emit(inputSample(3, { modifierDown: false }));
+    poll();
+    expect(markers()).toHaveLength(1);
+  });
+
   it('uses modifier transitions to draw without focusing the protected overlay', async () => {
     const { manager, windows, host, inputMonitor } = createHarness();
 

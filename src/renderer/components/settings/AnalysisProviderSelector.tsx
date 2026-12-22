@@ -53,7 +53,7 @@ export const AnalysisProviderSelector: React.FC<{
   return (
     <SettingsSection
       title="Report Generation"
-      description="Choose the provider and model that turn each capture into a structured report."
+      description="Per riscrivere il report in Esporta annotazioni, scegli Codex CLI oppure Ollama e il modello locale."
     >
       <div role="radiogroup" aria-label="Report generation provider" style={{ display: 'grid', gap: 10 }}>
         {PROVIDER_OPTIONS.map((option) => {

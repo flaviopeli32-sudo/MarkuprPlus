@@ -761,6 +761,7 @@ export class CaptureOverlayManager {
       }
       if (event.action === 'begin') {
         this.editingText = true;
+        this.sendAnnotationToHost({ type: 'cursor', sessionId: event.sessionId, point: null });
         overlay.window.setFocusable(true);
         overlay.window.focus();
         return { success: true };
@@ -979,6 +980,9 @@ export class CaptureOverlayManager {
   private startAnnotationPolling(): void {
     const cursorHandle = this.dependencies.setInterval(() => {
       this.updateInputHealth();
+      // Keep monitoring Ctrl, but leave normal desktop interaction unmarked.
+      if (this.annotationMode !== 'draw' || this.editingText
+        || (this.inputMode === 'modifier' && !this.inputSample?.modifierDown)) return;
       const active = this.annotation;
       if (!active || active.state.kind !== 'annotation') return;
       const bounds = annotationBounds(active.state.target);
