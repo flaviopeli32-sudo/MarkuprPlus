@@ -1031,3 +1031,19 @@ it('commits each selected area at mouse release with its own cropped snapshot', 
   expect(snapshots[0][1].area).toEqual(area);
   expect(windows[0].setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true });
 });
+
+it('accepts Ctrl on the first input sample and returns the wheel to the page until Ctrl is released', async () => {
+  const { manager, windows, inputMonitor, committedIssues } = createHarness();
+  await manager.beginAnnotation('session-1', windowTarget, 500);
+  const win = windows[0];
+  inputMonitor.emit(inputSample(1, { modifierDown: true }));
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
+  inputMonitor.emit(inputSample(2, { zooming: true }));
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true });
+  expect(manager.getOverlayState(win.webContents.id)).toMatchObject({ mode: 'interact', zooming: true });
+  inputMonitor.emit(inputSample(3));
+  expect(manager.getOverlayState(win.webContents.id)).toMatchObject({ mode: 'interact', zooming: false });
+  inputMonitor.emit(inputSample(4, { modifierDown: true }));
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
+  expect(committedIssues).toHaveLength(0);
+});

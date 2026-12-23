@@ -16,6 +16,7 @@ import type {
   SessionState,
 } from '../../shared/types';
 import { DEFAULT_SETTINGS } from '../../shared/types';
+import { formatHotkeyConfigForDisplay } from '../../shared/hotkeys';
 import { getPopoverSizeForView } from '../../shared/popoverLayout';
 import { getAnalysisProviderViewState, type AnalysisProviderViewState } from '../components/settings/analysisProviderViewState';
 import { useRecording } from './RecordingContext';
@@ -276,7 +277,7 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           title: 'Recording Live',
           detail: recording.isPaused
             ? 'Session paused. Resume to continue capturing screen and narration.'
-            : 'Mark shots while you narrate. After stop, AI aligns frames + transcript and assembles an AI-ready report.',
+            : 'Annota mentre parli. Alla fine viene salvato il report locale.',
         };
       case 'stopping':
       case 'processing':
@@ -300,10 +301,10 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           detail:
             recording.hasTranscriptionCapability === false
               ? 'Recording works now. Add an OpenAI API key or repair the managed local transcription model for automatic narration transcription.'
-              : 'Press Cmd+Shift+F to start a fresh feedback pass.',
+              : `Avvia con ${formatHotkeyConfigForDisplay(settings?.hotkeys?.toggleRecording || DEFAULT_SETTINGS.hotkeys.toggleRecording)}. I gesti si attivano quando parte il timer.`,
         };
     }
-  }, [recording.state, recording.errorMessage, recording.hasTranscriptionCapability, recording.isPaused, processing.processingProgress]);
+  }, [recording.state, recording.errorMessage, recording.hasTranscriptionCapability, recording.isPaused, processing.processingProgress, settings?.hotkeys?.toggleRecording]);
 
   // ---------------------------------------------------------------------------
   // Handlers

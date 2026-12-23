@@ -13,6 +13,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { PUBLIC_BRAND_NAME } from '../../shared/publicBrand';
+import { recordingGestures } from './recordingGestures';
 import { PortraitSurface } from './PortraitSurface';
 
 // ============================================================================
@@ -62,7 +63,7 @@ const DEFAULT_SHORTCUTS: Shortcut[] = [
   {
     id: 'manual-screenshot',
     label: 'Take Screenshot',
-    description: 'Capture current screen immediately',
+    description: 'A riposo apre Screenshot only. Durante la registrazione salva il fotogramma.',
     keys: 'CmdOrCtrl+Shift+S',
     category: 'Recording',
     customizable: true,
@@ -168,55 +169,9 @@ const DEFAULT_SHORTCUTS: Shortcut[] = [
     customizable: false,
   },
 
-  // Annotation Tools
-  {
-    id: 'tool-arrow',
-    label: 'Arrow Tool',
-    description: 'Draw arrows to highlight',
-    keys: '1',
-    category: 'Annotation',
-    customizable: false,
-  },
-  {
-    id: 'tool-circle',
-    label: 'Circle Tool',
-    description: 'Draw circles to highlight',
-    keys: '2',
-    category: 'Annotation',
-    customizable: false,
-  },
-  {
-    id: 'tool-rectangle',
-    label: 'Rectangle Tool',
-    description: 'Draw rectangles to highlight',
-    keys: '3',
-    category: 'Annotation',
-    customizable: false,
-  },
-  {
-    id: 'tool-freehand',
-    label: 'Freehand Tool',
-    description: 'Draw freeform annotations',
-    keys: '4',
-    category: 'Annotation',
-    customizable: false,
-  },
-  {
-    id: 'tool-text',
-    label: 'Text Tool',
-    description: 'Add text annotations',
-    keys: '5',
-    category: 'Annotation',
-    customizable: false,
-  },
-  {
-    id: 'clear-annotations',
-    label: 'Clear Annotations',
-    description: 'Remove all annotations from current item',
-    keys: 'CmdOrCtrl+Backspace',
-    category: 'Annotation',
-    customizable: false,
-  },
+  ...recordingGestures().map((gesture) => ({
+    ...gesture, category: 'Annotation' as const, customizable: false,
+  })),
 
   // Window
   {
@@ -291,6 +246,8 @@ function formatKeys(keys: string, isMac: boolean): string[] {
     if (trimmed === 'Ctrl' || trimmed === 'Control') {
       return isMac ? '\u2303' : 'Ctrl'; // ⌃ on Mac
     }
+
+    if (!isMac) return trimmed;
 
     // Check symbol map
     if (KEY_SYMBOLS[trimmed]) {
@@ -390,7 +347,7 @@ function ShortcutRow({
           )}
         </div>
         {shortcut.description && (
-          <p className="text-xs text-gray-400 mt-0.5 truncate">{shortcut.description}</p>
+          <p className="text-xs text-gray-400 mt-0.5" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{shortcut.description}</p>
         )}
         {isEditing && conflict && (
           <p className="text-xs text-amber-400 mt-1 flex items-center gap-1">

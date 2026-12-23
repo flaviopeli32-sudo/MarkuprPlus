@@ -1098,10 +1098,23 @@ export class CaptureOverlayManager {
   private handleInputSample(sample: GlobalAnnotationInputSample): void {
     const active = this.annotation;
     if (!active || active.state.kind !== 'annotation') return;
+    this.updateInputHealth();
     const previous = this.inputSample;
     this.inputSample = sample;
     // Releasing Ctrl and typing Ctrl+V must not close or commit the underlying issue.
     if (this.editingText) return;
+    if (Boolean(sample.zooming) !== Boolean(active.state.zooming)) {
+      active.state = { ...active.state, zooming: Boolean(sample.zooming) };
+      active.window.webContents.send(IPC_CHANNELS.CAPTURE_OVERLAY_STATE_CHANGED, active.state);
+      if (sample.zooming && this.annotationMode === 'draw') {
+        this.finishActiveStroke(null, sample.capturedAt);
+        this.applyAnnotationMode('interact');
+        this.requestIssueSnapshot(sample.capturedAt);
+      }
+    }
+    if (sample.zooming) return;
+    if (!previous && sample.modifierDown && this.inputMode === 'modifier'
+      && this.dependencies.isAnnotationEnabled?.() !== false) this.applyAnnotationMode('draw');
     const actions = reduceAnnotationInput(previous, sample, annotationBounds(active.state.target));
     for (const action of actions) {
       if (action.type === 'modifier-down') {

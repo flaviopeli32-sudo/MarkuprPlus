@@ -100,7 +100,8 @@ export function getAnnotationGuidance(state: AnnotationGuidanceState): string {
     return 'Choose Draw, mark the screen, then choose Done to save';
   }
   if (state.pendingMarkedIssue) return 'Marked area ready · click to save and continue';
-  const modifier = state.modifierKey === 'Control' ? 'Ctrl' : '⌘';
+  if (state.modifierKey === 'Control') return 'Ctrl trascina · Ctrl+Shift ritaglia · Ctrl+Spazio poi rotella';
+  const modifier = '⌘';
   return `Hold ${modifier} and drag to mark · click to save and continue`;
 }
 
@@ -241,7 +242,8 @@ export const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 7,
+            gap: 4,
+            boxSizing: 'border-box',
             width: '100%',
             padding: '3px 7px',
             background: theme.bg,
@@ -351,7 +353,7 @@ export const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
             {markedIssueCount} {markedIssueCount === 1 ? 'issue' : 'issues'}
           </span>
 
-          {annotationInputMode === 'fallback' && (
+          {annotationActive && (
             <button
               type="button"
               onClick={onToggleAnnotation}
@@ -456,7 +458,7 @@ export const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
                 background: theme.hintBg,
               }}
             >
-            <strong style={{ fontWeight: 700 }}>Cue {manualShortcutText}</strong>
+            <strong style={{ fontWeight: 700 }}>Foto {manualShortcutText}</strong>
           </span>
           <span
               style={{

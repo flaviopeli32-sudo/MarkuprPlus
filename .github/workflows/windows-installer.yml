@@ -22,19 +22,29 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund --foreground-scripts
       - run: npm run build
+      - name: Build Windows recording controls
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /out:build\AnnotationControls.exe scripts\windows\AnnotationControls.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
       - name: Build unsigned Windows x64 setup
         run: npx --no-install electron-builder --win nsis --x64 --publish never --config electron-builder.yml
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - run: npm run verify:package
+      - name: Test packaged Windows controls and zoom state
+        shell: pwsh
+        run: |
+          $sample = & ".\release\win-unpacked\resources\build\AnnotationControls.exe" --check | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $sample.sequence -ne 1 -or $sample.modifierDown -isnot [bool] -or $sample.zooming -isnot [bool]) { throw 'Missing Windows controls' }
       - name: Identify the fork installer
         shell: pwsh
         run: |
           $setup = Get-Item release/markuprplus-Setup-*.exe
-          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes4-Setup-x64.exe'
-          Get-FileHash release/MarkuprPlus-Notes4-Setup-x64.exe -Algorithm SHA256 | Format-List
+          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes5-Setup-x64.exe'
+          Get-FileHash release/MarkuprPlus-Notes5-Setup-x64.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v6
         with:
           name: MarkuprPlus-Windows-x64
-          path: release/MarkuprPlus-Notes4-Setup-x64.exe
+          path: release/MarkuprPlus-Notes5-Setup-x64.exe
           if-no-files-found: error

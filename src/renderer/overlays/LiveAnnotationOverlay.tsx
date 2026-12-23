@@ -350,7 +350,8 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
         position: 'fixed',
         inset: 0,
         overflow: 'hidden',
-        background: 'transparent',
+        // A completely transparent pixel can pass through a layered window on Windows.
+        background: model.mode === 'draw' && !still ? 'rgba(0,0,0,0.008)' : 'transparent',
         cursor: editing ? 'text' : still ? 'crosshair' : model.mode === 'draw' ? 'var(--drawing-cursor, crosshair)' : 'default',
         userSelect: 'none',
         touchAction: 'none',
@@ -390,7 +391,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           }}
         />
       )}
-      <p
+      {(model.mode === 'draw' || overlayState.zooming || error) && <p
         role="note"
         data-annotation-control
         style={{
@@ -413,10 +414,10 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           textAlign: 'center',
         }}
       >
-        {error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel'
+        {overlayState.zooming ? 'Zoom attivo · Usa la rotellina, poi rilascia Ctrl' : error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel'
           : overlayState.modifierKey === 'Control' && overlayState.modifierInputAvailable !== false
-            ? 'Ctrl disegna · Ctrl+Maiusc area · Ctrl+Spazio zoom' : direction)}
-      </p>
+            ? 'Ctrl disegna · Ctrl+Maiusc ritaglia · Spazio per zoom' : direction)}
+      </p>}
 
       {model.mode === 'draw' && (
         <section

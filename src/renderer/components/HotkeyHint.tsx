@@ -9,7 +9,7 @@
 import React, { useMemo } from 'react';
 import {
   isMacOS,
-  getDisplayKeys,
+  getDisplayKeys, normalizeAccelerator,
 } from '../../shared/hotkeys';
 
 // ============================================================================
@@ -102,7 +102,7 @@ export const HotkeyHint: React.FC<HotkeyHintProps> = ({
   const displayKeys = useMemo(() => {
     // If keys is a string (accelerator format), parse it
     if (typeof keys === 'string') {
-      return getDisplayKeys(keys);
+      return getDisplayKeys(normalizeAccelerator(keys));
     }
 
     // If keys is an array, convert each key

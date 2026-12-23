@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_SETTINGS } from '../shared/types';
 import { PUBLIC_BRAND_NAME } from '../shared/publicBrand';
 import type { HotkeyConfig, ReviewSession, SessionState } from '../shared/types';
 import {
@@ -15,7 +16,7 @@ import {
 } from './components';
 import { AnnotationExport } from './components/AnnotationExport';
 import { SessionHistory } from './components/SessionHistory';
-import { ToggleRecordingHint, ManualScreenshotHint, PauseResumeHint } from './components/HotkeyHint';
+import { HotkeyHint } from './components/HotkeyHint';
 import StatusIndicator from './components/StatusIndicator';
 import {
   createReviewDraft,
@@ -126,6 +127,9 @@ const App: React.FC = () => {
   const canExport = recording.state === 'idle' || recording.state === 'complete';
   const processing = useProcessing();
   const ui = useUI();
+  const activeKeys = ui.settings?.hotkeys ?? DEFAULT_SETTINGS.hotkeys;
+  const rewriteName = ui.settings?.analysisProvider === 'codex-cli' ? 'Codex CLI'
+    : ui.settings?.analysisProvider === 'ollama' ? 'Ollama' : '';
   const applyHotkeyConfig = ui.applyHotkeyConfig;
   const reviewSave = recording.reviewSave;
   const [reviewDraft, setReviewDraft] = useState<ReviewDraftState | null>(() => (
@@ -455,7 +459,7 @@ const App: React.FC = () => {
             onClick={canExport ? () => setExportOpen(true) : recording.togglePause}
             disabled={!canExport && ui.pauseActionDisabled}
           >
-            {canExport ? 'Esporta annotazioni' : <>{recording.isPaused ? 'Resume Session' : 'Pause Session'} (<PauseResumeHint inline />)</>}
+            {canExport ? 'Esporta annotazioni' : <>{recording.isPaused ? 'Resume Session' : 'Pause Session'} (<HotkeyHint keys={activeKeys.pauseResume} inline />)</>}
           </button>
 
           <button
@@ -465,7 +469,7 @@ const App: React.FC = () => {
               ? () => void window.markuprx.captureOverlay.openStill() : recording.manualCapture}
             disabled={recording.state !== 'idle' && recording.state !== 'complete' && ui.manualCaptureDisabled}
           >
-            {recording.state === 'recording' ? 'Capture Screenshot' : 'Screenshot only'} (<ManualScreenshotHint inline />)
+            {recording.state === 'recording' ? 'Capture Screenshot' : 'Screenshot only'} (<HotkeyHint keys={activeKeys.manualScreenshot} inline />)
           </button>
         </section>
 
@@ -484,8 +488,9 @@ const App: React.FC = () => {
 
         {recording.state === 'idle' && (
           <section className="ff-shell__byok-cta" data-ready="true">
-            <p className="ff-shell__byok-title">Report locale</p>
-            <p className="ff-shell__byok-detail">Riscrittura facoltativa in Esporta annotazioni.</p>
+            <p className="ff-shell__byok-title">Report automatico sul PC</p>
+            <p className="ff-shell__byok-detail">{rewriteName ? `${rewriteName} solo se scegli “Riscrivi una copia” in Esporta annotazioni.`
+                : 'Per la riscrittura facoltativa scegli Codex CLI o Ollama in Settings → Advanced.'}</p>
           </section>
         )}
 
@@ -536,17 +541,17 @@ const App: React.FC = () => {
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <span className="ff-shell__meta-pill">
-                Mark Shot: <ManualScreenshotHint inline />
+                Mark Shot: <HotkeyHint keys={activeKeys.manualScreenshot} inline />
               </span>
               <span className="ff-shell__meta-pill">
-                Stop: <ToggleRecordingHint inline />
+                Stop: <HotkeyHint keys={activeKeys.toggleRecording} inline />
               </span>
               <span className="ff-shell__meta-pill">
-                Pause: <PauseResumeHint inline />
+                Pause: <HotkeyHint keys={activeKeys.pauseResume} inline />
               </span>
             </div>
             <p className="ff-shell__transcript-placeholder" style={{ marginTop: 8 }}>
-              Manual shots are confirmed instantly above. After stop, AI analyzes your transcript + screen frames and assembles an AI-ready report.
+              A fine sessione trovi il report Markdown e gli screenshot nella cartella della sessione.
             </p>
           </section>
         )}
@@ -667,10 +672,10 @@ const App: React.FC = () => {
 
         <footer className="ff-shell__footer">
           <p>
-            Mic activity is monitored live; narration is transcribed after recording completes.
+            Istruzioni per disegno, ritaglio e zoom in Settings → Hotkeys.
           </p>
           <p>
-            Global hotkey: <ToggleRecordingHint inline /> starts or stops the loop.
+            <HotkeyHint keys={activeKeys.toggleRecording} inline /> avvia o ferma la sessione.
           </p>
         </footer>
           </>

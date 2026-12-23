@@ -1246,6 +1246,7 @@ export interface CaptureAnnotationOverlayState {
   mode: AnnotationMode;
   modifierKey?: 'Command' | 'Control';
   modifierInputAvailable?: boolean;
+  zooming?: boolean;
   modifierInputError?: string;
 }
 

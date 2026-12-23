@@ -3,6 +3,7 @@ import type { CaptureBounds, NormalizedPoint } from '../../shared/types';
 export interface GlobalAnnotationInputSample {
   sequence: number;
   modifierDown: boolean;
+  zooming?: boolean;
   primaryDown: boolean;
   cursor: { x: number; y: number };
   capturedAt: number;

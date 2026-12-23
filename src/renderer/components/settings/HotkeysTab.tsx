@@ -3,6 +3,7 @@ import { PUBLIC_BRAND_NAME } from '../../../shared/publicBrand';
 import type { AppSettings, HotkeyConfig } from '../../../shared/types';
 import { SettingsSection, KeyRecorder } from '../primitives';
 import { HotkeyHint } from '../HotkeyHint';
+import { recordingGestures } from '../recordingGestures';
 import { styles } from './settingsStyles';
 
 export const HotkeysTab: React.FC<{
@@ -45,7 +46,7 @@ export const HotkeysTab: React.FC<{
         />
         <KeyRecorder
           label="Manual Screenshot"
-          description="Capture a screenshot immediately"
+          description="A riposo apre Screenshot only. Durante la registrazione salva il fotogramma."
           value={settings.hotkeys.manualScreenshot}
           onChange={(value) => onHotkeyChange('manualScreenshot', value)}
           conflict={findConflict('manualScreenshot', settings.hotkeys.manualScreenshot)}
@@ -59,21 +60,16 @@ export const HotkeysTab: React.FC<{
         />
       </SettingsSection>
 
-      <SettingsSection title="Quick Reference">
-        <div style={styles.hotkeyReference}>
-          <div style={styles.hotkeyRefItem}>
-            <span style={styles.hotkeyRefLabel}>Start/Stop Recording</span>
-            <HotkeyHint keys={settings.hotkeys.toggleRecording} size="medium" />
+      <SettingsSection title="Durante la registrazione" description="Sul monitor o nella finestra selezionata, con il timer in movimento.">
+        {recordingGestures().map((gesture) => (
+          <div key={gesture.id} style={{ marginBlock: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center', fontSize: 13 }}>
+              <strong>{gesture.label}</strong>
+              <HotkeyHint keys={gesture.keys.split('+')} size="small" />
+            </div>
+            <p style={{ margin: '5px 0', fontSize: 12, lineHeight: 1.4 }}>{gesture.description}</p>
           </div>
-          <div style={styles.hotkeyRefItem}>
-            <span style={styles.hotkeyRefLabel}>Manual Screenshot</span>
-            <HotkeyHint keys={settings.hotkeys.manualScreenshot} size="medium" />
-          </div>
-          <div style={styles.hotkeyRefItem}>
-            <span style={styles.hotkeyRefLabel}>Pause/Resume</span>
-            <HotkeyHint keys={settings.hotkeys.pauseResume} size="medium" />
-          </div>
-        </div>
+        ))}
       </SettingsSection>
     </div>
   );

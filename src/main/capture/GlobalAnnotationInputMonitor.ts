@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { spawn as nodeSpawn } from 'child_process';
 import type { GlobalAnnotationInputSample } from './annotationInputModel';
 
@@ -92,6 +94,7 @@ while (true) {
 `;
 
 const WINDOWS_INPUT_OBSERVER_POWERSHELL = String.raw`
+$ErrorActionPreference = 'Stop'
 $signature = @'
 using System;
 using System.Runtime.InteropServices;
@@ -136,7 +139,7 @@ while ($true) {
 function minimalEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const names = [
     'PATH', 'HOME', 'USERPROFILE', 'LANG', 'TMPDIR', 'TEMP',
-    'SystemRoot', 'ComSpec', 'PATHEXT',
+    'SystemRoot', 'ComSpec', 'PATHEXT', 'windir', 'LOCALAPPDATA', 'APPDATA',
   ] as const;
   return Object.fromEntries(
     names.flatMap((name) => typeof env[name] === 'string' ? [[name, env[name]]] : []),
@@ -151,6 +154,8 @@ function observerCommand(platform: NodeJS.Platform): { command: string; args: st
     };
   }
   if (platform === 'win32') {
+    const helper = process.resourcesPath && join(process.resourcesPath, 'build', 'AnnotationControls.exe');
+    if (helper && existsSync(helper)) return { command: helper, args: [String(process.pid)] };
     return {
       command: 'powershell.exe',
       args: [
@@ -191,6 +196,7 @@ function parseSample(line: string): GlobalAnnotationInputSample | null {
   return {
     sequence: Number(value.sequence),
     modifierDown: value.modifierDown,
+    ...(value.zooming === true ? { zooming: true } : {}),
     primaryDown: value.primaryDown,
     cursor: { x: cursor.x, y: cursor.y },
     capturedAt: value.capturedAt,
@@ -300,11 +306,11 @@ class GlobalAnnotationInputMonitorImpl implements GlobalAnnotationInputMonitor {
     }
     this.child = child;
     this.status = {
-      state: 'running',
+      state: this.platform === 'win32' ? 'starting' : 'running',
       platform: this.platform,
       restartCount: this.status.restartCount,
     };
-    child.stdout.on('data', (chunk) => this.consumeOutput(chunk));
+    child.stdout.on('data', (chunk) => { if (!this.stopping && this.child === child) this.consumeOutput(chunk); });
     // Always drain stderr so a verbose platform process cannot block on a full pipe.
     child.stderr.on('data', () => undefined);
     child.once('error', () => this.handleChildFailure(child));
@@ -372,6 +378,7 @@ class GlobalAnnotationInputMonitorImpl implements GlobalAnnotationInputMonitor {
   private deliverLine(line: string): void {
     const parsed = parseSample(line);
     if (!parsed || parsed.sequence <= this.rawSequence || !this.listener) return;
+    if (this.status.state === 'starting') this.status = { ...this.status, state: 'running' };
     this.rawSequence = parsed.sequence;
     this.emittedSequence += 1;
     this.listener({ ...parsed, sequence: this.emittedSequence });

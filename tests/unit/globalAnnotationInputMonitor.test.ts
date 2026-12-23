@@ -215,3 +215,18 @@ describe('GlobalAnnotationInputMonitor', () => {
     expect(child.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
   });
 });
+
+it('waits for the first Windows sample before reporting readiness and ignores stale processes', async () => {
+  const child = new FakeProcess();
+  const monitor = createGlobalAnnotationInputMonitor({ platform: 'win32', spawn: () => child });
+  const listener = vi.fn();
+  await monitor.start(listener);
+  expect(monitor.health().state).toBe('starting');
+  child.stdout.emit('data', Buffer.from(sample(1, { zooming: true }) + '\n'));
+  expect(listener).toHaveBeenCalledWith(expect.objectContaining({ zooming: true }));
+  expect(monitor.health().state).toBe('running');
+  await monitor.stop();
+  child.stdout.emit('data', Buffer.from(sample(2) + '\n'));
+  expect(listener).toHaveBeenCalledTimes(1);
+  child.emit('exit', 0, null);
+});
