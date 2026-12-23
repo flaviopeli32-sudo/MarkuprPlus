@@ -246,6 +246,8 @@ async function assertRuntimeAssets(resources) {
     'toolbar-settings.png',
   ];
   const requiredTaskbarSet = new Set(requiredTaskbarNames);
+  // Developer builds may use the PowerShell fallback. The installer workflow requires and tests this helper.
+  requiredTaskbarSet.add('AnnotationControls.exe');
   const isWindowsPackage = packagedLayout(resources)?.startsWith('win-') ?? false;
   const nonRuntimeTaskbarAssets = taskbarAssets.filter((asset) => {
     const relativePath = relative(taskbarRoot, asset).replaceAll('\\', '/');
