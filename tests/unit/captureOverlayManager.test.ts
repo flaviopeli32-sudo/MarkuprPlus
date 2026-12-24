@@ -1092,3 +1092,28 @@ it('removes the Windows topmost surface at rest, after Ctrl, during zoom and aft
   expect(manager.getOverlayState(win.webContents.id)).toMatchObject({mode:'interact'});
   expect(win.isDestroyed()).toBe(false);
 });
+
+it('keeps Windows navigation outside the captured area after zoom and manual drawing', async () => {
+  const { manager, windows, inputMonitor } = createHarness();
+  inputMonitor.setHealth({state:'running', platform:'win32', restartCount:0});
+  await manager.beginAnnotation('navigation', windowTarget);
+  const win = windows[0];
+  const checkParked = () => {
+    expect(win.setBounds).toHaveBeenLastCalledWith({x:-32000,y:-32000,width:1,height:1});
+    expect(win.setAlwaysOnTop).toHaveBeenLastCalledWith(false);
+    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+    expect(win.setFocusable).toHaveBeenLastCalledWith(false);
+  };
+  checkParked();
+  inputMonitor.emit(inputSample(1,{modifierDown:true}));
+  expect(win.setBounds).toHaveBeenLastCalledWith(windowTarget.bounds);
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
+  inputMonitor.emit(inputSample(2,{modifierDown:false,zooming:true}));
+  checkParked();
+  inputMonitor.emit(inputSample(3,{modifierDown:false,zooming:false}));
+  manager.setAnnotationMode('draw');
+  manager.setAnnotationMode('interact');
+  checkParked();
+  manager.endAnnotation();
+  expect(win.setIgnoreMouseEvents.mock.calls.every(args => args.length === 1)).toBe(true);
+});

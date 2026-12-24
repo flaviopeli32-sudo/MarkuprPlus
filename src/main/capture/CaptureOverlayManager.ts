@@ -203,9 +203,13 @@ async function refreshSelectionFromElectron(): Promise<SelectionWindowSnapshot> 
   };
 }
 
+// Windows must never allocate a centered 800x600 input surface for a hidden overlay.
+const parked = { x: -32000, y: -32000, width: 1, height: 1 };
+
 function createElectronOverlayWindow(): CaptureOverlayWindow {
   const preloadPath = join(app.getAppPath(), 'dist', 'preload', 'index.cjs');
   const window = new BrowserWindow({
+    ...(process.platform === 'win32' ? parked : {}),
     show: false,
     frame: false,
     transparent: true,
@@ -657,8 +661,14 @@ export class CaptureOverlayManager {
     };
     const window = this.createProtectedWindow('annotation');
     const senderId = window.webContents.id;
-    window.setBounds(annotationBounds(target));
-    window.setIgnoreMouseEvents(true, { forward: true });
+    if (this.windowsInput()) {
+      window.setIgnoreMouseEvents(true);
+      window.setAlwaysOnTop(false);
+      window.setBounds(parked);
+    } else {
+      window.setBounds(annotationBounds(target));
+      window.setIgnoreMouseEvents(true, { forward: true });
+    }
     this.annotation = { window, state };
     this.overlays.set(senderId, this.annotation);
     window.on('closed', () => this.endAnnotation());
@@ -698,7 +708,8 @@ export class CaptureOverlayManager {
     this.annotationMode = 'interact';
     if (active) {
       if (!active.window.isDestroyed()) {
-        active.window.setIgnoreMouseEvents(true, { forward: true });
+        if (this.windowsInput()) active.window.setIgnoreMouseEvents(true);
+        else active.window.setIgnoreMouseEvents(true, { forward: true });
       }
       this.overlays.delete(active.window.webContents.id);
       if (!active.window.isDestroyed()) active.window.destroy();
@@ -1056,7 +1067,9 @@ export class CaptureOverlayManager {
           if (sameBounds(active.state.target.bounds, refreshed.bounds)) return;
           const target: CaptureTarget = { ...active.state.target, bounds: refreshed.bounds };
           active.state = { ...active.state, target };
-          active.window.setBounds(refreshed.bounds);
+          if (!this.windowsInput() || this.annotationMode === 'draw') {
+            active.window.setBounds(refreshed.bounds);
+          }
           this.overlays.set(active.window.webContents.id, active);
           const event: AnnotationEvent = {
             type: 'bounds',
@@ -1188,14 +1201,29 @@ export class CaptureOverlayManager {
     this.sendAnnotationToHost(endEvent);
   }
 
+  private windowsInput(): boolean {
+    return (this.dependencies.inputMonitor?.health().platform ?? process.platform) === 'win32';
+  }
+
   private syncAnnotationVisibility(window: CaptureOverlayWindow): void {
-    // Even a click-through, topmost HWND may obscure a sensitive browser control.
-    // Keep the live surface off the desktop between gestures. The host still records.
-    if (this.dependencies.inputMonitor?.health().platform === 'win32' && this.annotationMode === 'interact') {
-      window.hide();
-    } else {
-      window.showInactive();
+    if (this.windowsInput()) {
+      // No forwarded mouse hook or full-size topmost HWND between gestures.
+      // Keep the renderer alive so pending strokes survive the next Ctrl press.
+      if (this.annotationMode === 'interact') {
+        window.setIgnoreMouseEvents(true);
+        window.hide();
+        window.setFocusable(false);
+        window.setAlwaysOnTop(false);
+        window.setBounds(parked);
+        return;
+      }
+      const state = this.annotation?.state;
+      if (state?.kind !== 'annotation') return;
+      window.setBounds(annotationBounds(state.target));
+      window.setAlwaysOnTop(true, 'screen-saver');
+      window.setIgnoreMouseEvents(false);
     }
+    window.showInactive();
   }
 
   private applyAnnotationMode(mode: AnnotationMode): void {
@@ -1208,10 +1236,9 @@ export class CaptureOverlayManager {
     this.annotationMode = mode;
     active.state = { ...active.state, mode };
     this.overlays.set(active.window.webContents.id, active);
-    if (mode === 'draw') {
-      active.window.setIgnoreMouseEvents(false);
-    } else {
-      active.window.setIgnoreMouseEvents(true, { forward: true });
+    if (!this.windowsInput()) {
+      if (mode === 'draw') active.window.setIgnoreMouseEvents(false);
+      else active.window.setIgnoreMouseEvents(true, { forward: true });
     }
     this.syncAnnotationVisibility(active.window);
     active.window.webContents.send(IPC_CHANNELS.CAPTURE_OVERLAY_STATE_CHANGED, active.state);

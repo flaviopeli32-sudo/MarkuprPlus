@@ -44,14 +44,18 @@ jobs:
       - name: Identify a real Windows button with the packaged helper
         shell: powershell
         run: .\scripts\windows\TestElementProbe.ps1
+      - name: Windows native click and wheel during recording and zoom
+        run: |
+          npx --no-install esbuild scripts/windows/TestNavigation.cjs --bundle --platform=node --external:electron --outfile=build/test-navigation.cjs
+          npx --no-install electron build/test-navigation.cjs
       - name: Identify the fork installer
         shell: pwsh
         run: |
           $setup = Get-Item release/markuprplus-Setup-*.exe
-          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes7-Setup-x64.exe'
-          Get-FileHash release/MarkuprPlus-Notes7-Setup-x64.exe -Algorithm SHA256 | Format-List
+          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes8-Setup-x64.exe'
+          Get-FileHash release/MarkuprPlus-Notes8-Setup-x64.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v6
         with:
           name: MarkuprPlus-Windows-x64
-          path: release/MarkuprPlus-Notes7-Setup-x64.exe
+          path: release/MarkuprPlus-Notes8-Setup-x64.exe
           if-no-files-found: error
