@@ -58,6 +58,7 @@ export interface RecordingContextValue {
   annotationActive: boolean;
   annotationMode: AnnotationMode;
   annotationInputMode: 'modifier' | 'fallback' | null;
+  annotationZooming: boolean;
   annotationModifierKey: 'Command' | 'Control' | null;
   pendingMarkedIssue: boolean;
   markedIssueCount: number;
@@ -162,6 +163,7 @@ export const RecordingProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [annotationActive, setAnnotationActive] = useState(false);
   const [annotationMode, setAnnotationMode] = useState<AnnotationMode>('interact');
   const [annotationInputMode, setAnnotationInputMode] = useState<'modifier' | 'fallback' | null>(null);
+  const [annotationZooming, setAnnotationZooming] = useState(false);
   const [annotationModifierKey, setAnnotationModifierKey] = useState<'Command' | 'Control' | null>(null);
   const [pendingMarkedIssue, setPendingMarkedIssue] = useState(false);
   const [markedIssueCount, setMarkedIssueCount] = useState(0);
@@ -543,6 +545,7 @@ export const RecordingProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => window.markuprx.capture.onAnnotationState((annotationState) => {
     setAnnotationActive(annotationState.active);
+    setAnnotationZooming(!!annotationState.zooming);
     setAnnotationMode(annotationState.mode);
     if (annotationState.active) {
       setAnnotationInputMode(annotationState.inputMode ?? null);
@@ -803,6 +806,7 @@ export const RecordingProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     annotationActive,
     annotationMode,
     annotationInputMode,
+    annotationZooming,
     annotationModifierKey,
     pendingMarkedIssue,
     markedIssueCount,
@@ -848,6 +852,7 @@ export const RecordingProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     annotationActive,
     annotationMode,
     annotationInputMode,
+    annotationZooming,
     annotationModifierKey,
     pendingMarkedIssue,
     markedIssueCount,

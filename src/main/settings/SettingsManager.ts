@@ -16,6 +16,7 @@
  * - Settings are validated against schema before saving
  */
 
+import { screenshotShortcut, migrateScreenshotShortcut } from '../../shared/hotkeys';
 import Store from 'electron-store';
 import * as keytar from 'keytar';
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
@@ -80,7 +81,7 @@ const KEYTAR_SERVICE = CURRENT_KEYTAR_SERVICE;
 const FALLBACK_SECRET_STORE_NAME = 'secure-keys';
 const LEGACY_INSECURE_SECRET_STORE_KEY = '__plaintext_fallback__';
 const INSECURE_SECRET_PREFIX = 'plaintext:';
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 
 function electronTestHarnessAllowed(): boolean {
   return isElectronTestHarnessAllowed({
@@ -94,7 +95,7 @@ function electronTestHarnessAllowed(): boolean {
  */
 const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
   toggleRecording: 'CommandOrControl+Shift+F',
-  manualScreenshot: 'CommandOrControl+Shift+S',
+  manualScreenshot: screenshotShortcut(),
   pauseResume: 'CommandOrControl+Shift+P',
 };
 
@@ -667,6 +668,13 @@ export class SettingsManager implements ISettingsManager {
 
     if (!currentVersion || currentVersion < 3) {
       this.migrateV2ToV3();
+    }
+
+    if (!currentVersion || currentVersion < 4) {
+      const keys = this.store.get('hotkeys');
+      if (keys && keys.manualScreenshot !== migrateScreenshotShortcut(keys)) {
+        this.store.set('hotkeys', { ...keys, manualScreenshot: migrateScreenshotShortcut(keys) });
+      }
     }
 
     // Set current version

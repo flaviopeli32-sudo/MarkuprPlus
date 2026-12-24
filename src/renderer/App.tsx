@@ -376,6 +376,7 @@ const App: React.FC = () => {
             annotationActive={recording.annotationActive}
             annotationMode={recording.annotationMode}
             annotationInputMode={recording.annotationInputMode}
+            annotationZooming={recording.annotationZooming}
             annotationModifierKey={recording.annotationModifierKey}
             pendingMarkedIssue={recording.pendingMarkedIssue}
             markedIssueCount={recording.markedIssueCount}

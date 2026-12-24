@@ -11,6 +11,7 @@
  * Position persists across sessions via localStorage
  */
 
+import { screenshotShortcut } from '../../shared/hotkeys';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { CompactAudioIndicator } from './AudioWaveform';
 import { useTheme } from '../hooks/useTheme';
@@ -29,6 +30,7 @@ interface RecordingOverlayProps {
   annotationActive?: boolean;
   annotationMode?: 'interact' | 'draw';
   annotationInputMode?: 'modifier' | 'fallback' | null;
+  annotationZooming?: boolean;
   annotationModifierKey?: 'Command' | 'Control' | null;
   pendingMarkedIssue?: boolean;
   markedIssueCount?: number;
@@ -113,12 +115,13 @@ export const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   audioLevel = 0,
   isVoiceActive = false,
   isPaused = false,
-  manualShortcut = 'CommandOrControl+Shift+S',
+  manualShortcut = screenshotShortcut(),
   toggleShortcut = 'CommandOrControl+Shift+F',
   pauseShortcut = 'CommandOrControl+Shift+P',
   annotationActive = false,
   annotationMode = 'interact',
   annotationInputMode = null,
+  annotationZooming = false,
   annotationModifierKey = null,
   pendingMarkedIssue = false,
   markedIssueCount = 0,
@@ -172,7 +175,9 @@ export const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   const manualShortcutText = formatCompactShortcut(manualShortcut, isMac);
   const toggleShortcutText = formatCompactShortcut(toggleShortcut, isMac);
   const pauseShortcutText = formatCompactShortcut(pauseShortcut, isMac);
-  const annotationGuidance = getAnnotationGuidance({
+  const annotationGuidance = annotationZooming && !isPaused
+    ? 'Zoom attivo · Rotellina, poi rilascia Ctrl'
+    : getAnnotationGuidance({
     active: annotationActive,
     inputMode: annotationInputMode,
     modifierKey: annotationModifierKey,

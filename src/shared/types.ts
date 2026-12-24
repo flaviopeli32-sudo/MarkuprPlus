@@ -1,6 +1,7 @@
 /**
  * Shared types for MarkuprX
  */
+import { screenshotShortcut } from './hotkeys';
 import { DEFAULT_UI_LANGUAGE, type UiLanguage } from './uiLanguage';
 
 import { DEFAULT_WHISPER_INITIAL_PROMPT } from './whisperPrompt';
@@ -139,7 +140,7 @@ export interface HotkeyConfig {
  */
 export const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
   toggleRecording: 'CommandOrControl+Shift+F',
-  manualScreenshot: 'CommandOrControl+Shift+S',
+  manualScreenshot: screenshotShortcut(),
   pauseResume: 'CommandOrControl+Shift+P',
 };
 
@@ -1267,6 +1268,7 @@ export interface CaptureAnnotationOverlayState {
 export type CaptureOverlayState = CaptureSelectionOverlayState | CaptureAnnotationOverlayState;
 
 export interface AnnotationStatePayload {
+  zooming?: boolean;
   active: boolean;
   mode: AnnotationMode;
   inputMode?: 'modifier' | 'fallback';

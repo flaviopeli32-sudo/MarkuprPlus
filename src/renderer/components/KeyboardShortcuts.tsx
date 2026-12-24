@@ -13,6 +13,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { PUBLIC_BRAND_NAME } from '../../shared/publicBrand';
+import { isWindows } from '../../shared/hotkeys';
 import { recordingGestures } from './recordingGestures';
 import { PortraitSurface } from './PortraitSurface';
 
@@ -64,7 +65,7 @@ const DEFAULT_SHORTCUTS: Shortcut[] = [
     id: 'manual-screenshot',
     label: 'Take Screenshot',
     description: 'A riposo apre Screenshot only. Durante la registrazione salva il fotogramma.',
-    keys: 'CmdOrCtrl+Shift+S',
+    keys: isWindows() ? 'Ctrl+Alt+S' : 'CmdOrCtrl+Shift+S',
     category: 'Recording',
     customizable: true,
   },

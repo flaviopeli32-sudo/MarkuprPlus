@@ -97,3 +97,12 @@ describe('hotkeys helpers', () => {
     expect(formatHotkeyConfigForDisplay('CommandOrControl+Shift+F')).toBe('Ctrl+Shift+F');
   });
 });
+
+it('releases Save As only for unmodified Windows screenshot shortcuts', async () => {
+  const { migrateScreenshotShortcut } = await import('../../src/shared/hotkeys');
+  const keys = { toggleRecording:'F4', manualScreenshot:'CommandOrControl+Shift+S', pauseResume:'F6' };
+  expect(migrateScreenshotShortcut(keys,true)).toBe('CommandOrControl+Alt+S');
+  expect(migrateScreenshotShortcut(keys,false)).toBe(keys.manualScreenshot);
+  expect(migrateScreenshotShortcut({...keys,manualScreenshot:'F8'},true)).toBe('F8');
+  expect(migrateScreenshotShortcut({...keys,pauseResume:'CommandOrControl+Alt+S'},true)).toBe(keys.manualScreenshot);
+});

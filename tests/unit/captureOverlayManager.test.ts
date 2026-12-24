@@ -63,6 +63,7 @@ class FakeOverlayWindow implements CaptureOverlayWindow {
   readonly setFocusable = vi.fn();
   readonly setIgnoreMouseEvents = vi.fn();
   readonly setBounds = vi.fn();
+  readonly hide = vi.fn();
   readonly showInactive = vi.fn();
   readonly show = vi.fn();
   readonly focus = vi.fn();
@@ -1063,4 +1064,31 @@ it('commits exactly one point without ink and ignores point selection during zoo
   expect(committedIssues).toHaveLength(1);
   expect(committedIssues[0].selection?.point).toEqual({ x:0.5, y:0.4 });
   expect(host.webContents.send.mock.calls.filter(([,e]) => e.type === 'snapshot-request')).toHaveLength(1);
+});
+
+it('removes the Windows topmost surface at rest, after Ctrl, during zoom and after text', async () => {
+  const { manager, windows, inputMonitor } = createHarness();
+  inputMonitor.setHealth({state:'running', platform:'win32', restartCount:0});
+  const sessionId = 'windows-clicks';
+  await manager.beginAnnotation(sessionId, windowTarget, 500);
+  const win = windows[0];
+  expect(win.hide).toHaveBeenCalledOnce();
+  expect(win.showInactive).not.toHaveBeenCalled();
+  inputMonitor.emit(inputSample(1,{ modifierDown:true }));
+  expect(win.showInactive).toHaveBeenCalledOnce();
+  inputMonitor.emit(inputSample(2,{ modifierDown:false }));
+  expect(win.hide).toHaveBeenCalledTimes(2);
+  inputMonitor.emit(inputSample(3,{ modifierDown:true }));
+  inputMonitor.emit(inputSample(4,{ modifierDown:false, zooming:true }));
+  inputMonitor.emit(inputSample(5,{ modifierDown:false }));
+  expect(win.hide).toHaveBeenCalledTimes(3);
+  inputMonitor.emit(inputSample(6,{ modifierDown:true }));
+  const event = { type:'text-edit', sessionId } as const;
+  manager.submitAnnotationEvent(win.webContents.id,{ ...event, action:'begin' });
+  inputMonitor.emit(inputSample(7,{ modifierDown:false }));
+  expect(win.hide).toHaveBeenCalledTimes(3);
+  manager.submitAnnotationEvent(win.webContents.id,{ ...event, action:'cancel' });
+  expect(win.hide).toHaveBeenCalledTimes(4);
+  expect(manager.getOverlayState(win.webContents.id)).toMatchObject({mode:'interact'});
+  expect(win.isDestroyed()).toBe(false);
 });

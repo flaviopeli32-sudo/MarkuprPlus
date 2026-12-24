@@ -58,6 +58,7 @@ export interface CaptureOverlayWindow {
   setFocusable(focusable: boolean): void;
   setIgnoreMouseEvents(ignore: boolean, options?: { forward?: boolean }): void;
   setBounds(bounds: CaptureBounds): void;
+  hide(): void;
   showInactive(): void;
   show(): void;
   focus(): void;
@@ -678,7 +679,7 @@ export class CaptureOverlayManager {
       this.endAnnotation();
       throw error;
     }
-    if (!window.isDestroyed()) window.showInactive();
+    if (!window.isDestroyed()) this.syncAnnotationVisibility(window);
     this.emitAnnotationState();
     this.startAnnotationPolling();
   }
@@ -816,6 +817,10 @@ export class CaptureOverlayManager {
       }
       this.editingText = false;
       overlay.window.setFocusable(false);
+      if (this.dependencies.inputMonitor?.health().platform === 'win32'
+          && this.inputMode === 'modifier' && !this.inputSample?.modifierDown) {
+        this.setAnnotationMode('interact');
+      }
       return { success: true };
     }
     if (!validateAnnotationEvent(event)) {
@@ -987,6 +992,7 @@ export class CaptureOverlayManager {
       ...(this.annotation ? {
         inputMode: this.inputMode,
         modifierKey: this.modifierKey(),
+        zooming: this.annotation?.state.kind === 'annotation' && !!this.annotation.state.zooming,
         pendingMarkedIssue: Boolean(issueSnapshot?.active),
         markedIssueCount: issueSnapshot?.issues.length ?? 0,
       } : {}),
@@ -1121,6 +1127,7 @@ export class CaptureOverlayManager {
     if (Boolean(sample.zooming) !== Boolean(active.state.zooming)) {
       active.state = { ...active.state, zooming: Boolean(sample.zooming) };
       active.window.webContents.send(IPC_CHANNELS.CAPTURE_OVERLAY_STATE_CHANGED, active.state);
+      this.emitAnnotationState();
       if (sample.zooming && this.annotationMode === 'draw') {
         this.finishActiveStroke(null, sample.capturedAt);
         this.applyAnnotationMode('interact');
@@ -1181,6 +1188,16 @@ export class CaptureOverlayManager {
     this.sendAnnotationToHost(endEvent);
   }
 
+  private syncAnnotationVisibility(window: CaptureOverlayWindow): void {
+    // Even a click-through, topmost HWND may obscure a sensitive browser control.
+    // Keep the live surface off the desktop between gestures. The host still records.
+    if (this.dependencies.inputMonitor?.health().platform === 'win32' && this.annotationMode === 'interact') {
+      window.hide();
+    } else {
+      window.showInactive();
+    }
+  }
+
   private applyAnnotationMode(mode: AnnotationMode): void {
     const active = this.annotation;
     if (!active || active.state.kind !== 'annotation') return;
@@ -1196,7 +1213,7 @@ export class CaptureOverlayManager {
     } else {
       active.window.setIgnoreMouseEvents(true, { forward: true });
     }
-    active.window.showInactive();
+    this.syncAnnotationVisibility(active.window);
     active.window.webContents.send(IPC_CHANNELS.CAPTURE_OVERLAY_STATE_CHANGED, active.state);
     this.sendAnnotationToHost({
       type: 'mode',

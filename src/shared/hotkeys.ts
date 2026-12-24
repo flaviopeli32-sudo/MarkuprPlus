@@ -12,6 +12,18 @@ import { PUBLIC_BRAND_NAME } from './publicBrand';
 // Types
 // ============================================================================
 
+export function screenshotShortcut(windows = isWindows()): string {
+  return windows ? 'CommandOrControl+Alt+S' : 'CommandOrControl+Shift+S';
+}
+
+export function migrateScreenshotShortcut(keys: { manualScreenshot: string; toggleRecording: string; pauseResume: string },
+  windows = isWindows()): string {
+  const next = screenshotShortcut(windows);
+  if (!windows || keys.manualScreenshot !== 'CommandOrControl+Shift+S'
+    || [keys.toggleRecording, keys.pauseResume].includes(next)) return keys.manualScreenshot;
+  return next;
+}
+
 export interface HotkeyDefinition {
   id: string;
   label: string;
@@ -79,7 +91,7 @@ export const HOTKEYS: HotkeyDefinition[] = [
     label: 'Manual Screenshot',
     description: 'Capture screenshot immediately',
     macAccelerator: 'Command+Shift+S',
-    winLinuxAccelerator: 'Ctrl+Shift+S',
+    winLinuxAccelerator: isWindows() ? 'Ctrl+Alt+S' : 'Ctrl+Shift+S',
   },
   {
     id: 'pauseResume',

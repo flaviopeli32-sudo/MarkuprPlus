@@ -9,10 +9,11 @@
  *
  * Default hotkeys:
  * - Cmd+Shift+F (Ctrl+Shift+F on Windows): Toggle recording
- * - Cmd+Shift+S (Ctrl+Shift+S on Windows): Manual screenshot
+ * - Cmd+Shift+S (Ctrl+Alt+S on Windows): Manual screenshot
  * - Cmd+Shift+P (Ctrl+Shift+P on Windows): Pause/resume recording
  */
 
+import { screenshotShortcut } from '../shared/hotkeys';
 import { globalShortcut, app } from 'electron';
 import type { HotkeyConfig } from '../shared/types';
 
@@ -55,7 +56,7 @@ export interface IHotkeyManager {
  */
 export const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
   toggleRecording: 'CommandOrControl+Shift+F',
-  manualScreenshot: 'CommandOrControl+Shift+S',
+  manualScreenshot: screenshotShortcut(),
   pauseResume: 'CommandOrControl+Shift+P',
 };
 
@@ -69,8 +70,7 @@ const FALLBACK_HOTKEYS: Record<HotkeyAction, string[]> = {
     'CommandOrControl+Alt+R',
   ],
   manualScreenshot: [
-    'CommandOrControl+Shift+P',
-    'CommandOrControl+Alt+S',
+    'CommandOrControl+Alt+Shift+S',
     'CommandOrControl+Alt+P',
   ],
   pauseResume: [

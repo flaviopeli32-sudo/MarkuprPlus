@@ -50,6 +50,7 @@ class LifecycleWindow implements CaptureOverlayWindow {
   readonly setFocusable = vi.fn();
   readonly setIgnoreMouseEvents = vi.fn();
   readonly setBounds = vi.fn();
+  readonly hide = vi.fn();
   readonly showInactive = vi.fn();
   readonly show = vi.fn();
   readonly focus = vi.fn();

@@ -8,7 +8,7 @@
 
 import React, { useMemo } from 'react';
 import {
-  isMacOS,
+  isWindows, isMacOS,
   getDisplayKeys, normalizeAccelerator,
 } from '../../shared/hotkeys';
 
@@ -251,7 +251,7 @@ export function getHotkeyText(
     case 'toggleRecording':
       return isMacOS() ? 'Cmd+Shift+F' : 'Ctrl+Shift+F';
     case 'manualScreenshot':
-      return isMacOS() ? 'Cmd+Shift+S' : 'Ctrl+Shift+S';
+      return isMacOS() ? 'Cmd+Shift+S' : isWindows() ? 'Ctrl+Alt+S' : 'Ctrl+Shift+S';
     case 'pauseResume':
       return isMacOS() ? 'Cmd+Shift+P' : 'Ctrl+Shift+P';
     default:
