@@ -1155,6 +1155,9 @@ export interface NormalizedPoint {
 }
 
 export type AnnotationSubmission = AnnotationEvent | (AnnotationEventBase & {
+  type: 'capture-element';
+  point: NormalizedPoint;
+}) | (AnnotationEventBase & {
   type: 'capture-area';
   area: CaptureBounds;
 }) | (AnnotationEventBase & {
@@ -1193,7 +1196,18 @@ export type AnnotationEvent =
   });
 
 /** A single independently captured problem or requested change in a recording. */
+export interface CaptureSelection {
+  area: CaptureBounds; // relative to the captured frame
+  point?: NormalizedPoint;
+  source: string;
+  element?: { name?: string; role?: string; automationId?: string; app?: string; ariaRole?: string };
+  matched?: boolean;
+  pixels?: CaptureBounds & { frameWidth: number; frameHeight: number };
+  detail?: boolean;
+}
+
 export interface MarkedIssuePayload {
+  selection?: CaptureSelection;
   id: string;
   ordinal: number;
   startedAt: number;

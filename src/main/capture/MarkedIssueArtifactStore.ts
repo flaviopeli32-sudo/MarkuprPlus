@@ -1,3 +1,5 @@
+import { takeProbe } from './ElementProbe';
+import { selectionImage } from './SelectionImage';
 import { randomUUID } from 'node:crypto';
 import {
   copyFile,
@@ -150,7 +152,21 @@ export class MarkedIssueArtifactStore {
         const destinationPath = join(screenshotsDir, filename);
         const partPath = join(screenshotsDir, `${filename}-${randomUUID()}.part`);
         try {
-          await copyFile(sourcePath, partPath);
+          if (issue.selection) {
+            const selection = issue.selection;
+            const hit = await takeProbe(sessionId, issue.snapshotRevision);
+            if (hit) Object.assign(selection, hit);
+            try {
+              const images = await selectionImage(sourcePath, selection);
+              await writeFile(partPath, images.full);
+              await writeFile(join(screenshotsDir, filename.replace('.png', '-detail.png')), images.detail);
+              selection.pixels = images.pixels;
+              selection.detail = true;
+            } catch {
+              await copyFile(sourcePath, partPath);
+              selection.detail = false;
+            }
+          } else await copyFile(sourcePath, partPath);
           await replaceByRename(partPath, destinationPath);
           issue.screenshotPath = relativePath;
           delete issue.evidenceWarning;

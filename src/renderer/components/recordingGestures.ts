@@ -10,6 +10,8 @@ export function recordingGestures(mac = isMacOS(), windows = isWindows()) {
         description: 'Trascina sul video e rilascia prima il mouse. Il ritaglio viene salvato con il tempo.' },
       { id: 'zoom-live', label: 'Zoom della pagina', keys: 'Ctrl+Spazio',
         description: 'Tieni Ctrl, tocca Spazio e gira la rotellina sulla pagina. Rilascia Ctrl per uscire.' },
+      { id: 'element-live', label: 'Indica testo, icona o pulsante', keys: 'Ctrl+Alt+Clic',
+        description: 'Tieni Ctrl, attendi la barra, poi Alt sinistro e clic sinistro. Salva il punto, la vista e il dettaglio. Nome e ruolo se disponibili.' },
     ] : []),
     { id: 'text-live', label: 'Inserisci una nota', keys: 'Pulsante T',
       description: 'Fai clic su T nella barra, poi sul punto da annotare. Scrivi o incolla e premi Invio.' },

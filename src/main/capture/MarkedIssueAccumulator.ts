@@ -1,4 +1,5 @@
 import type {
+  CaptureSelection,
   AnnotationColor,
   AnnotationEvent,
   AnnotationTool,
@@ -52,6 +53,7 @@ export interface MarkedIssueConsumeResult {
 function cloneIssue(issue: MarkedIssuePayload): MarkedIssuePayload {
   return {
     ...issue,
+    ...(issue.selection ? { selection: structuredClone(issue.selection) } : {}),
     strokeIds: [...issue.strokeIds],
     tools: [...issue.tools],
     colors: [...issue.colors],
@@ -269,13 +271,13 @@ export class MarkedIssueAccumulator {
     return { sessionId: this.sessionId, revision, requestedAt };
   }
 
-  commitArea(at: number, videoStartTime: number): MarkedIssuePayload | null {
+  commitArea(at: number, videoStartTime: number, selection?: CaptureSelection): MarkedIssuePayload | null {
     if (this.active || !validTimestamp(at) || !validTimestamp(videoStartTime)
       || this.issues.length >= MAX_MARKED_ISSUES_PER_SESSION) return null;
     const ordinal = this.nextOrdinal++;
     const issue: MarkedIssuePayload = {
       id: 'marked-issue-' + String(ordinal).padStart(3, '0'), ordinal,
-      startedAt: at, markedAt: at, completedAt: at,
+      selection, startedAt: at, markedAt: at, completedAt: at,
       strokeIds: ['area-' + ordinal], tools: ['area'], colors: [],
       fallbackVideoTimestamp: Math.max(0, (at - videoStartTime) / 1000),
       transcriptionStatus: 'pending', snapshotRevision: this.nextRevision++, transcriptSegmentIds: [],

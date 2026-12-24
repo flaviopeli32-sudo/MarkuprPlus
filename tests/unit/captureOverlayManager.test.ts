@@ -1047,3 +1047,20 @@ it('accepts Ctrl on the first input sample and returns the wheel to the page unt
   expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
   expect(committedIssues).toHaveLength(0);
 });
+
+it('commits exactly one point without ink and ignores point selection during zoom', async () => {
+  const { manager, windows, host, inputMonitor, committedIssues } = createHarness();
+  const sessionId = 'session-1';
+  await manager.beginAnnotation(sessionId, windowTarget, 500);
+  inputMonitor.emit(inputSample(1,{ modifierDown:true }));
+  const submit = (x: number) => manager.submitAnnotationEvent(windows[0].webContents.id,
+    { type:'capture-element', sessionId, point:{ x, y:0.4 } });
+  expect(submit(-1).success).toBe(false);
+  expect(submit(0.5).success).toBe(true);
+  inputMonitor.emit(inputSample(2,{ modifierDown:false, zooming:true }));
+  expect(submit(0.2).success).toBe(false);
+  inputMonitor.emit(inputSample(3,{ modifierDown:false, zooming:false }));
+  expect(committedIssues).toHaveLength(1);
+  expect(committedIssues[0].selection?.point).toEqual({ x:0.5, y:0.4 });
+  expect(host.webContents.send.mock.calls.filter(([,e]) => e.type === 'snapshot-request')).toHaveLength(1);
+});

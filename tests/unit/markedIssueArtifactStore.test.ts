@@ -1,10 +1,11 @@
 import { mkdtemp, readFile, readdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarkedIssuePayload } from '../../src/shared/types';
 import { MarkedIssueArtifactStore } from '../../src/main/capture/MarkedIssueArtifactStore';
 
+vi.unmock('sharp');
 const SESSION_ID = '123e4567-e89b-42d3-a456-426614174000';
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
 const temporaryRoots: string[] = [];
@@ -185,4 +186,28 @@ describe('MarkedIssueArtifactStore', () => {
     expect(await readdir(staging)).toEqual([SESSION_ID]);
     expect(await readdir(join(staging, SESSION_ID))).toEqual(['candidate-1.png']);
   });
+});
+
+it('exports the outlined full frame and an unmarked pixel crop with time and coordinates', async () => {
+  const sharp = (await import('sharp')).default;
+  const { renderMarkedIssuesMarkdown } = await import('../../src/main/output/MarkedIssueReportBuilder');
+  const root = await temporaryRoot();
+  const store = new MarkedIssueArtifactStore(join(root, 'staging'));
+  const png = await sharp({create:{width:400,height:200,channels:3,background:'white'}}).png().toBuffer();
+  await store.stageCandidate(SESSION_ID,1,png);
+  const mark = issue(1,1);
+  mark.selection = { area: { x:0.25, y:0.25, width:0.5, height:0.25 }, point:{ x:0.4,y:0.4 },
+    source:'Demo', element:{ role:'Button', name:'Salva' } };
+  const [out] = await store.promoteIssues(SESSION_ID,[mark],root);
+  const md = renderMarkedIssuesMarkdown([out]);
+  expect(md).toContain('00:01');
+  expect(md).toContain('100, 50, 200, 50 px');
+  expect(md).toContain('160, 80 px');
+  expect(md).toContain('Button · Salva');
+  expect(md).toContain('marked-issue-001-detail.png');
+  const full = sharp(join(root,out.screenshotPath!));
+  expect((await full.stats()).channels[1].min).toBeLessThan(90);
+  const detail = sharp(join(root,'screenshots','marked-issue-001-detail.png'));
+  expect(await detail.metadata()).toMatchObject({width:200,height:50});
+  expect((await detail.stats()).channels[1].min).toBe(255);
 });

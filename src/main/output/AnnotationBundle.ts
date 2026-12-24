@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import type { BundleOptions, BundleSource } from '../../shared/types';
 
 const stillName = /^\d{4,}-\d\d-\d\d-\d\d\.png$/i;
-const sessionName = /^(?:marked-issue|frame|fb)-\d+\.png$/i;
+const sessionName = /^(?:marked-issue|frame|fb)-\d+(?:-detail)?\.png$/i;
 const media = { audio: /^session-audio\.(webm|wav|mp3|m4a|ogg)$/i, video: /^session-recording\.(webm|mp4|mov|mkv)$/i };
 const diagnostics = ['metadata.json', 'processing-trace.json', 'feedback-summary.md'];
 

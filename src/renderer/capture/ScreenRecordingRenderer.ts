@@ -645,7 +645,8 @@ export class ScreenRecordingRenderer {
     if (!compositor || !sessionId || this.snapshotRevisions.has(event.revision)) return;
     this.snapshotRevisions.add(event.revision);
 
-    const snapshotWrite = compositor.capturePng(event.area)
+    // Store one clean frame. The main process derives both images from identical pixels.
+    const snapshotWrite = compositor.capturePng(event.area ? { x: 0, y: 0, width: 1, height: 1 } : undefined)
       .then((bytes) => window.markuprx.capture.stageMarkedIssueCandidate({
         sessionId,
         revision: event.revision,

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, desktopCapturer, screen } from 'electron';
+import { startElementProbe, pointArea } from './ElementProbe';
 import { join } from 'path';
 import {
   IPC_CHANNELS,
@@ -756,8 +757,16 @@ export class CaptureOverlayManager {
     if (event.sessionId !== overlay.state.sessionId) {
       return { success: false, error: 'Annotation session does not match the active recording.' };
     }
-    if (event.type === 'capture-area') {
-      const area = event.area;
+    if (event.type === 'capture-area' || event.type === 'capture-element') {
+      const target = overlay.state.target;
+      const bounds = annotationBounds(target);
+      const point = event.type === 'capture-element' ? event.point : undefined;
+      if (overlay.state.zooming || this.activeStroke || (event.type === 'capture-element'
+        && (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+          || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1))) {
+        return { success: false, error: 'Selezione non disponibile.' };
+      }
+      const area = event.type === 'capture-area' ? event.area : pointArea(event.point, bounds);
       if (!area || !isFiniteBounds(area) || area.x < 0 || area.y < 0
         || area.x + area.width > 1 || area.y + area.height > 1 || this.editingText
         || this.dependencies.isAnnotationEnabled?.() === false || !this.issueAccumulator) {
@@ -769,8 +778,14 @@ export class CaptureOverlayManager {
         this.finalizePendingIssue(at);
         if (resume) this.applyAnnotationMode('draw');
       }
-      const issue = this.issueAccumulator.commitArea(at, this.annotationVideoStartTime);
+      const issue = this.issueAccumulator.commitArea(at, this.annotationVideoStartTime, {
+        area: { x: area.x, y: area.y, width: area.width, height: area.height },
+        source: target.sourceName, ...(point ? { point: { x: point.x, y: point.y } } : {}),
+      });
       if (!issue) return { success: false, error: 'Limite di catture raggiunto.' };
+      if (point && process.platform === 'win32' && screen?.dipToScreenPoint) {
+        startElementProbe(event.sessionId, issue.snapshotRevision, point, bounds, target, screen.dipToScreenPoint.bind(screen));
+      }
       this.dependencies.onMarkedIssueCommitted?.(issue);
       this.sendAnnotationToHost({ type: 'snapshot-request', sessionId: event.sessionId,
         revision: issue.snapshotRevision, requestedAt: at, area }, false);

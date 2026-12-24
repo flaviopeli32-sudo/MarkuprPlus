@@ -27,6 +27,9 @@ jobs:
         run: |
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /out:build\AnnotationControls.exe scripts\windows\AnnotationControls.cs
           if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /target:exe /optimize+ /out:build\ElementProbe.exe "/lib:$fx\WPF" /r:UIAutomationClient.dll /r:UIAutomationTypes.dll /r:WindowsBase.dll /r:System.Web.Extensions.dll scripts\windows\ElementProbe.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Element probe compilation failed' }
       - name: Build unsigned Windows x64 setup
         run: npx --no-install electron-builder --win nsis --x64 --publish never --config electron-builder.yml
         env:
@@ -38,14 +41,17 @@ jobs:
         run: |
           $sample = & ".\release\win-unpacked\resources\build\AnnotationControls.exe" --check | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $sample.sequence -ne 1 -or $sample.modifierDown -isnot [bool] -or $sample.zooming -isnot [bool]) { throw 'Missing Windows controls' }
+      - name: Identify a real Windows button with the packaged helper
+        shell: powershell
+        run: .\scripts\windows\TestElementProbe.ps1
       - name: Identify the fork installer
         shell: pwsh
         run: |
           $setup = Get-Item release/markuprplus-Setup-*.exe
-          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes5-Setup-x64.exe'
-          Get-FileHash release/MarkuprPlus-Notes5-Setup-x64.exe -Algorithm SHA256 | Format-List
+          Rename-Item $setup.FullName -NewName 'MarkuprPlus-Notes6-Setup-x64.exe'
+          Get-FileHash release/MarkuprPlus-Notes6-Setup-x64.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v6
         with:
           name: MarkuprPlus-Windows-x64
-          path: release/MarkuprPlus-Notes5-Setup-x64.exe
+          path: release/MarkuprPlus-Notes6-Setup-x64.exe
           if-no-files-found: error

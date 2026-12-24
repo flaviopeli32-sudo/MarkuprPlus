@@ -307,6 +307,26 @@ export function renderMarkedIssuesMarkdown(
     markdown += `- **Timestamp:** ${formatTimestamp(issue.fallbackVideoTimestamp)}\n`;
     markdown += `- **Tools:** ${issue.tools.map(escapeMarkdown).join(', ') || 'Unknown'}\n`;
     if (issue.colors.length) markdown += `- **Colors:** ${issue.colors.map(escapeMarkdown).join(', ') || 'Unknown'}\n`;
+    const sel = issue.selection;
+    if (sel) {
+      const px = sel.pixels;
+      const element = sel.element;
+      markdown += '- **Source:** ' + escapeMarkdown(sel.source) + '\n';
+      if (sel.point) {
+        const pos = px ? Math.min(px.frameWidth-1, Math.round(sel.point.x * px.frameWidth)) + ', '
+          + Math.min(px.frameHeight-1, Math.round(sel.point.y * px.frameHeight)) + ' px'
+          : (sel.point.x*100).toFixed(2) + '%, ' + (sel.point.y*100).toFixed(2) + '%';
+        markdown += '- **Click (X, Y):** ' + pos + '\n';
+        markdown += '- **Element:** ' + (element ? [element.app, element.role, element.name,
+          element.automationId && 'Windows AutomationId=' + element.automationId,
+          element.ariaRole && 'ARIA role=' + element.ariaRole].filter(Boolean).map(s => escapeMarkdown(s!)).join(' · ')
+          : 'Unknown. Detail centered near the click, not element bounds.') + '\n';
+      }
+      if (px) markdown += '- **Frame:** ' + px.frameWidth + ' × ' + px.frameHeight
+        + ' px, origin top left\n- **Selection (X, Y, W, H):** ' + [px.x,px.y,px.width,px.height].join(', ') + ' px\n';
+      else markdown += '- **Selection (X, Y, W, H relative to frame):** '
+        + [sel.area.x,sel.area.y,sel.area.width,sel.area.height].map(n => (n*100).toFixed(2)+'%').join(', ') + '\n';
+    }
     const context = issueContext(issue);
     if (context) markdown += `- **Context:** ${context}\n`;
     markdown += '\n#### User Comment\n\n';
@@ -322,6 +342,7 @@ export function renderMarkedIssuesMarkdown(
     const screenshot = screenshotReference(issue, screenshotDir);
     if (screenshot) {
       markdown += `![Marked issue ${displayId}](${screenshot})\n\n`;
+      if (sel?.detail) markdown += `![Detail ${displayId}](${screenshot.replace('.png','-detail.png')})\n\n`;
     } else {
       markdown += `> **Evidence warning:** ${escapeMarkdown(
         issue.evidenceWarning || 'No marked screenshot could be recovered for this issue.',

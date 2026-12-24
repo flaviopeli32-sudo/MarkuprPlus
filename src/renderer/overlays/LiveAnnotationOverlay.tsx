@@ -1,3 +1,5 @@
+import { selectionGesture } from '../components/selectionGesture';
+import { isWindows } from '../../shared/hotkeys';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AnnotationColor,
@@ -56,6 +58,17 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
   const [anchor, setAnchor] = useState<NormalizedPoint | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  useEffect(() => {
+    if (!error) return;
+    const timeout = window.setTimeout(() => setError(''), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [error]);
+  useEffect(() => {
+    if (model.mode !== 'draw' || overlayState.zooming) {
+      areaDrag.current = null;
+      setSelection(null);
+    }
+  }, [model.mode, overlayState.zooming]);
   const busy = useRef(false);
   const areaDrag = useRef<{ start: NormalizedPoint; pointerId: number } | null>(null);
   const [selection, setSelection] = useState<React.CSSProperties | null>(null);
@@ -293,7 +306,17 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
           textInput.current?.focus();
           return;
         }
-        if (!still && event.ctrlKey && event.shiftKey && !modelRef.current.activeStrokeId) {
+        const gesture = selectionGesture(event, !still && isWindows(), !!overlayState.zooming);
+        if (gesture === 'ignore' || modelRef.current.activeStrokeId || areaDrag.current) return;
+        if (gesture === 'element') {
+          event.preventDefault();
+          void window.markuprx.captureOverlay.sendAnnotation({
+            type: 'capture-element', sessionId: overlayState.sessionId, point,
+          }).then(result => setError(result.success ? 'Punto acquisito' : result.error || 'Errore cattura'))
+            .catch(() => setError('Errore cattura'));
+          return;
+        }
+        if (gesture === 'area') {
           event.preventDefault();
           setError('');
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -416,7 +439,7 @@ export function LiveAnnotationOverlay({ overlayState }: LiveAnnotationOverlayPro
       >
         {overlayState.zooming ? 'Zoom attivo · Usa la rotellina, poi rilascia Ctrl' : error || (editing ? (anchor ? 'Enter · Apply text    Esc · Cancel' : 'Click to place text') : still ? 'Draw or add text · Save PNG · Esc to cancel'
           : overlayState.modifierKey === 'Control' && overlayState.modifierInputAvailable !== false
-            ? 'Ctrl disegna · Ctrl+Maiusc ritaglia · Spazio per zoom' : direction)}
+            ? 'Ctrl disegna · +Alt clic elemento · +Maiusc ritaglia · +Spazio zoom' : direction)}
       </p>}
 
       {model.mode === 'draw' && (

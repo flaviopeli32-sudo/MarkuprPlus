@@ -101,6 +101,7 @@ win:
       to: build
       filter:
         - "AnnotationControls.exe"
+        - "ElementProbe.exe"
         - "overlay-*.png"
         - "toolbar-*.png"
   target:
